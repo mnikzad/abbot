@@ -1,0 +1,68 @@
+services:
+  n8n:
+    image: n8nio/n8n:${N8N_VERSION}
+    restart: always
+    deploy:
+      update_config:
+        order: start-first
+        failure_action: rollback
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${POSTGRES_N8N_DB}
+      - DB_POSTGRESDB_USER=${POSTGRES_NON_ROOT_USER}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_NON_ROOT_PASSWORD}
+      # - N8N_RUNNERS_MODE=external
+      # - N8N_RUNNERS_AUTH_TOKEN=${RUNNERS_AUTH_TOKEN}
+      # - N8N_RUNNERS_BROKER_LISTEN_ADDRESS=0.0.0.0
+      - N8N_OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - N8N_OTEL_TRACES_INCLUDE_NODE_SPANS=true
+      - N8N_AGENTS_TRACING_ENABLED=true
+      - N8N_AGENTS_TRACING_RECORD_INPUTS=true
+      - N8N_AGENTS_TRACING_RECORD_OUTPUTS=true
+      - N8N_ENABLED_MODULES=agents
+    env_file:
+      .env
+    ports:
+      - target: 5678
+        published: ${PUBLISH_PORT:-5678}
+    # links:
+    #   - postgres
+    volumes:
+      - .data:/home/node/.n8n
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:5678/healthz/readiness || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # n8n-runner:
+  #   image: n8nio/runners:${N8N_VERSION}
+  #   restart: always
+  #   environment:
+  #     - N8N_RUNNERS_AUTH_TOKEN=${RUNNERS_AUTH_TOKEN}
+  #     - N8N_RUNNERS_TASK_BROKER_URI=http://n8n:5679
+  #     - N8N_OTEL_ENABLED=true
+  #     - N8N_OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+
+  postgres:
+    image: postgres:17.2-alpine
+    environment:
+      - POSTGRES_USER
+      - POSTGRES_PASSWORD
+      - POSTGRES_DB
+      - POSTGRES_NON_ROOT_USER
+      - POSTGRES_NON_ROOT_PASSWORD
+    env_file:
+      .env
+    ports:
+      - target: 5432
+        published: ${POSTGRES_PUBLISH_PORT:-5432}
+    volumes:
+      - db_storage:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d
+
+volumes:
+  db_storage:

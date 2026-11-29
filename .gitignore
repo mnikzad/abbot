@@ -1,0 +1,40 @@
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# Docker / Compose local overrides (optional per-developer)
+docker-compose.override.yml
+compose.override.yml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Cursor (keep rules in repo; ignore local workspace settings)
+.cursor/settings.json
+
+# Logs and temp
+*.log
+tmp/
+temp/
+
+# Node (if you add scripts or n8n workflow exports locally)
+node_modules/
+.npm
+.yarn/
+
+# Python (if you add tooling later)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.data/
