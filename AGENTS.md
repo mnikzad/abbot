@@ -19,3 +19,5 @@ See [.agents/database-migrations.md](.agents/database-migrations.md).
 ### n8n workflows
 
 Do not rely on JSON under `.agents/n8n/workflows/` — it is not authoritative. Use the running instance (`abbot-n8n-1`), n8n MCP, or a fresh `export:workflow`. Full rules: [.agents/n8n-workflows.md](.agents/n8n-workflows.md).
+
+write the temporary codes and instructions built for on-off jobs in the .scratch directory.
