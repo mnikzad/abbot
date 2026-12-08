@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "n8n-mcp": {
+      "url": "http://localhost:5678/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer ${env:N8N_MCP_AUTH_TOKEN}"
+      }
+    }
+  }
+}
