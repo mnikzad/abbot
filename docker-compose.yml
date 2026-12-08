@@ -64,5 +64,27 @@ services:
       - db_storage:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-initdb.d
 
+  toolkit:
+    container_name: abbot-toolkit-1
+    build: ./toolkit
+    restart: unless-stopped
+    environment:
+      - TOOLKIT_HOST=0.0.0.0
+      - TOOLKIT_PORT=8787
+      - TOOLKIT_PROFILE_DIR=/profiles/default
+      - TOOLKIT_CDP_URL=${TOOLKIT_CDP_URL:-}
+      - TOOLKIT_LOG_LEVEL=${TOOLKIT_LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - toolkit_profiles:/profiles
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8787/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
 volumes:
   db_storage:
+  toolkit_profiles:
