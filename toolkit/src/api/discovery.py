@@ -28,7 +28,7 @@ async def health() -> dict:
     }
 
 
-@router.get("/tools", response_model=list[ToolMetadata])
+@router.get("/tools")
 async def list_tools() -> list[ToolMetadata]:
     """Return metadata and JSON schemas for all registered tools."""
     return [tool.metadata for tool in registry.all()]

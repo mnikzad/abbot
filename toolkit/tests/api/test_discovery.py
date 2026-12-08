@@ -1,6 +1,6 @@
+import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
-import pytest
 
 from core.registry import ToolRegistry
 from main import app

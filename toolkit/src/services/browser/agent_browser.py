@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import json
 import logging
-from pathlib import Path
 import re
 import shutil
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from core.config import settings
@@ -163,7 +163,7 @@ class AgentBrowserService:
     async def _run_cli(
         self,
         *args: str,
-        timeout: float | None = None,
+        timeout_seconds: float | None = None,
         use_target_flags: bool = True,
     ) -> CommandOutput:
         exe = resolve_agent_browser(self.binary)
@@ -178,7 +178,9 @@ class AgentBrowserService:
             cmd.extend(self._build_base_flags())
         cmd.extend(args)
 
-        effective_timeout = float(self.timeout_seconds if timeout is None else timeout)
+        effective_timeout = float(
+            self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        )
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
@@ -188,7 +190,7 @@ class AgentBrowserService:
             stdout_b, stderr_b = await asyncio.wait_for(
                 proc.communicate(), timeout=effective_timeout
             )
-        except asyncio.TimeoutError as exc:
+        except TimeoutError as exc:
             if proc.returncode is None:
                 try:
                     proc.kill()
@@ -210,8 +212,8 @@ class AgentBrowserService:
             )
         return CommandOutput(returncode=proc.returncode, stdout=stdout, stderr=stderr)
 
-    async def _run_json(self, *args: str, timeout: float | None = None) -> Any:
-        out = await self._run_cli(*args, "--json", timeout=timeout)
+    async def _run_json(self, *args: str, timeout_seconds: float | None = None) -> Any:
+        out = await self._run_cli(*args, "--json", timeout_seconds=timeout_seconds)
         return parse_cli_json(out.stdout)
 
     async def fetch(self, url: str) -> PageContent:
@@ -270,7 +272,7 @@ class AgentBrowserService:
                     "wait",
                     "--fn",
                     f"document.body && document.body.innerText.trim().length >= {int(min_chars)}",
-                    timeout=float(self.settle_seconds),
+                    timeout_seconds=float(self.settle_seconds),
                 )
             except EngineExecutionError:
                 logger.debug("%s produced thin text within settle budget", url)
@@ -340,6 +342,6 @@ class AgentBrowserService:
             )
         finally:
             try:
-                await self._run_cli("close", timeout=5.0)
+                await self._run_cli("close", timeout_seconds=5.0)
             except Exception:
                 pass

@@ -1,11 +1,11 @@
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
-class ScrapeStatus(str, Enum):
+class ScrapeStatus(StrEnum):
     """Explicit domain outcome taxonomy for job-post scraping."""
 
     EXTRACTED = "extracted"

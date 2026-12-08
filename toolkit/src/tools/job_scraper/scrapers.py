@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from datetime import datetime, timezone
 import logging
+from abc import ABC, abstractmethod
+from datetime import UTC, datetime
 from typing import Literal
 
 from core.config import settings
@@ -105,7 +105,7 @@ class BaseJobScraper(JobScraper, ABC):
                     retrieval=RetrievalMetadata(
                         tier=self.tier,
                         backend=backend_name,
-                        retrieved_at=datetime.now(timezone.utc),
+                        retrieved_at=datetime.now(UTC),
                         warnings=warnings,
                     ),
                 ),

@@ -2,8 +2,8 @@ import pytest
 
 from core.exceptions import EngineUnavailableError, UnsupportedBackendError
 from services.web.base import PageContent
-from tools.job_scraper.schemas import ScrapeRequest, ScrapeStatus
 from tools.job_scraper.handler import scrape_job_post
+from tools.job_scraper.schemas import ScrapeRequest, ScrapeStatus
 
 
 class _FakeFetcher:
