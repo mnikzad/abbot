@@ -41,3 +41,19 @@ def test_job_page_domain_checks_and_hints():
         )
     )
     assert spa.is_unrendered is True
+
+
+def test_job_page_prefers_cleaned_html_over_noisy_body_text():
+    body_copy = "Full job details for backend engineers working on distributed services. " * 5
+    page = JobPage(
+        PageContent(
+            url="https://x.test/job",
+            final_url="https://x.test/job",
+            status_code=200,
+            html=f"<html><body><nav>Home Jobs</nav><main><p>{body_copy}</p></main><footer>Privacy</footer></body></html>",
+            text=f"Home Jobs\n{body_copy}\nPrivacy\nSelect language",
+        )
+    )
+    assert "Home Jobs" not in page.text
+    assert "Select language" not in page.text
+    assert "Full job details" in page.text

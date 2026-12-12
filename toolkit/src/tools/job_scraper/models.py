@@ -23,7 +23,9 @@ class JobPage:
             self.company = hints.company
             self.apply_url = hints.apply_url
             self.canonical_url = hints.canonical_url or content.final_url
-            if len(parsed_text) > len(self.text):
+            if parsed_text.strip() and (
+                len(parsed_text.strip()) >= 200 or len(parsed_text) > len(self.text)
+            ):
                 self.text = parsed_text
 
     @property
