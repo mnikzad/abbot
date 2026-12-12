@@ -8,6 +8,7 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "fastapi>=0.115.0",
     "httpx>=0.27.0",
+    "playwright>=1.49.0",
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",
     "uvicorn[standard]>=0.32.0",
@@ -38,10 +39,10 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 
 [tool.pyright]
-venvPath = "toolkit"
+venvPath = "."
 venv = ".venv"
 
 [[tool.pyright.executionEnvironments]]
-root = "toolkit"
+root = "."
 pythonVersion = "3.11"
-extraPaths = ["toolkit"]
+extraPaths = ["src"]

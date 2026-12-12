@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     )
     cdp_url: str | None = None
     agent_browser_bin: str = "agent-browser"
+    browser_idle_timeout_ms: int = 60_000
+    default_browser_backend: str = "playwright"
+    playwright_max_concurrency: int = 1
 
     http_timeout_seconds: float = 20.0
     http_user_agent: str = (

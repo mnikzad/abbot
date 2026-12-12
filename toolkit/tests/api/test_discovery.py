@@ -40,6 +40,7 @@ def test_health_and_tools_endpoints():
     h_data = health.json()
     assert h_data["status"] == "ok"
     assert "agent_browser_available" in h_data
+    assert "playwright_available" in h_data
     assert "profile_dir" in h_data
     assert "cdp_url" in h_data
     assert "scraper" in h_data["tools"]
