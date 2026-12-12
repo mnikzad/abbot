@@ -1,0 +1,818 @@
+{
+  "active": true,
+  "connections": {
+    "Commit extract non-extracted": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Finish job extract non-extracted",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Commit extract stage": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Finish job extract",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Extract job post via browser service": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Map extraction response",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Extraction complete?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit extract",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit extract failure",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Finish job extract": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Collect extract batch",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Finish job extract non-extracted": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Collect extract batch",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Has extract jobs?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare load job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load extract queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Unpack extract queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load saved job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare extract request",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Extraction complete?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Extract job post via browser service",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Map extraction response": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Loop Over Items",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit extract": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Commit extract stage",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit extract failure": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Commit extract non-extracted",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare extract request": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Loop Over Items",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare load job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load saved job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Schedule extract queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set schedule limit",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set manual limit": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load extract queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set schedule limit": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load extract queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Unpack extract queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Has extract jobs?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare load job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When clicking \u2018Execute workflow\u2019": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set manual limit",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "rN3m1oP4qS5tV6uX",
+  "isArchived": false,
+  "name": "extract.job_post",
+  "nodes": [
+    {
+      "id": "77d267f9-117f-4b29-b67b-57b7bf226b70",
+      "name": "Collect extract batch",
+      "parameters": {
+        "jsCode": "return [{ json: { stage: 'extract', processed: $input.all().length } }];"
+      },
+      "position": [
+        2240,
+        192
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "extract-commit-failure",
+      "name": "Commit extract non-extracted",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {}
+        }
+      },
+      "position": [
+        1792,
+        320
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "90dad67f-494a-4d2a-9664-758f68adcd01",
+      "name": "Commit extract stage",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {}
+        }
+      },
+      "position": [
+        1792,
+        128
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "extract-http-browser-service",
+      "name": "Extract job post via browser service",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Request-ID",
+              "value": "={{ 'n8n-extract-' + $json.job_id }}"
+            }
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({ job_id: $json.job_id, url: $json.url, backend: \"playwright\" }) }}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "http://toolkit:8787/tools/scraper/scrape"
+      },
+      "position": [
+        704,
+        128
+      ],
+      "retryOnFail": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "extract-ready-gate",
+      "name": "Extraction complete?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "extract-status-check",
+              "leftValue": "={{ $json.extraction.status }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "extracted"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        1216,
+        240
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "618874ad-bb85-477f-990c-2ddc2a5890e9",
+      "name": "Finish job extract",
+      "parameters": {
+        "jsCode": "const res = $input.item.json;\nif (!res.ok || !res.data) throw new Error(res.error ?? 'Could not save extraction result');\nconst pipeline = res.passthrough ?? {};\nreturn [{ json: { ...pipeline, pipeline_stage: 'extract.job_post', ok: true, extract_event: res.data } }];\n"
+      },
+      "position": [
+        2016,
+        128
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "extract-finish-failure",
+      "name": "Finish job extract non-extracted",
+      "parameters": {
+        "jsCode": "const res = $input.item.json;\nif (!res.ok || !res.data) throw new Error(res.error ?? 'Could not save non-extracted result');\nconst pipeline = res.passthrough ?? {};\nreturn [{\n  json: {\n    ...pipeline,\n    pipeline_stage: 'extract.job_post',\n    ok: false,\n    extract_event: res.data,\n  },\n}];\n"
+      },
+      "position": [
+        2016,
+        320
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "12bf955a-17b6-4a0e-8a1e-5877dd1006fb",
+      "name": "Has extract jobs?",
+      "parameters": {
+        "options": {
+          "fallbackOutput": "extra"
+        },
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "has-extract",
+                    "leftValue": "={{ $json.empty !== true }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": true
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "has_jobs",
+              "renameOutput": true
+            }
+          ]
+        }
+      },
+      "position": [
+        -416,
+        256
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
+    },
+    {
+      "id": "d188a91f-3565-4209-99e0-cd97288a5d95",
+      "name": "Load extract queue",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "list_jobs_by_snapshot",
+            "payload": "={{ { ready_for_stage: 'extract', limit: $json.limit ?? 100 } }}"
+          }
+        }
+      },
+      "position": [
+        -864,
+        256
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "extract-get-job",
+      "name": "Load saved job",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "removed": false,
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {}
+        }
+      },
+      "position": [
+        32,
+        256
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "extract-loop-items",
+      "name": "Loop Over Items",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        480,
+        256
+      ],
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3
+    },
+    {
+      "id": "extract-map-response",
+      "name": "Map extraction response",
+      "parameters": {
+        "jsCode": "const ctx = $('Loop Over Items').item.json;\nconst raw = $input.item.json ?? {};\nconst headers = raw.headers ?? {};\nconst requestId = headers['x-request-id'] ?? headers['X-Request-ID'] ?? null;\nconst resp = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst validStatuses = new Set(['extracted', 'needs_human', 'unavailable', 'failed']);\nconst rawStatus = typeof resp.status === 'string' && validStatuses.has(resp.status)\n  ? resp.status\n  : 'failed';\nif (rawStatus === 'extracted' && resp.job && typeof resp.job === 'object') {\n  return {\n    json: {\n      ...ctx.pipeline,\n      job: ctx.job,\n      extraction: {\n        status: 'extracted',\n        reason: null,\n        error: null,\n        request_id: requestId,\n        job: resp.job,\n      },\n    },\n  };\n}\nconst errObj = (resp.error && typeof resp.error === 'object') ? resp.error : null;\nconst errMsg = typeof resp.error === 'string'\n  ? resp.error\n  : errObj?.message ?? resp.message ?? (rawStatus === 'extracted' ? 'Missing job payload' : null);\nconst errReason = resp.reason ?? errObj?.type ?? (errMsg ? 'service_error' : 'unknown');\nreturn {\n  json: {\n    ...ctx.pipeline,\n    job: ctx.job,\n    extraction: {\n      status: rawStatus === 'extracted' ? 'failed' : rawStatus,\n      reason: errReason,\n      error: errMsg,\n      request_id: requestId,\n      job: null,\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        928,
+        160
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "8e767deb-d61b-45a0-a7df-23a23af00761",
+      "name": "Prepare commit extract",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst data = row.extraction?.job;\nif (!data || typeof data !== 'object' || Array.isArray(data)) {\n  throw new Error('Extractor returned no job data');\n}\nconst job = {\n  ...row.job,\n  title: data.title ?? row.job?.title ?? null,\n  company: data.company ?? row.job?.company ?? null,\n  description: data.description ?? row.job?.description ?? null,\n  raw_payload: { ...(row.job?.raw_payload ?? {}), ...(data.raw_payload_patch ?? {}) },\n};\nreturn {\n  json: {\n    operation: 'commit_stage',\n    payload: {\n      job_id: row.job.id,\n      job_patch: {\n        title: data.title ?? null,\n        company: data.company ?? null,\n        description: data.description ?? null,\n        raw_payload_patch: data.raw_payload_patch ?? {},\n      },\n      event: {\n        stage: 'extract',\n        event_type: 'status_change',\n        status: 'extracted',\n        payload: {},\n      },\n      passthrough: {\n        ...row,\n        job_id: job.id,\n        job_ad_id: job.id,\n        ingested_link_id: job.id,\n        job,\n        job_ad: job,\n      },\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1568,
+        128
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "extract-prepare-commit-failure",
+      "name": "Prepare commit extract failure",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst ext = row.extraction ?? {};\nconst status = ['needs_human', 'unavailable', 'failed'].includes(ext.status)\n  ? ext.status\n  : 'failed';\nreturn {\n  json: {\n    operation: 'commit_stage',\n    payload: {\n      job_id: row.job.id,\n      event: {\n        stage: 'extract',\n        event_type: 'status_change',\n        status,\n        payload: {\n          reason: ext.reason ?? null,\n          error: ext.error ?? null,\n          request_id: ext.request_id ?? null,\n        },\n      },\n      passthrough: {\n        ...row,\n        job_id: row.job.id,\n        job_ad_id: row.job.id,\n        ingested_link_id: row.job.id,\n      },\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1568,
+        320
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "extract-prepare-request",
+      "name": "Prepare extract request",
+      "parameters": {
+        "jsCode": "const res = $input.item.json;\nif (!res.ok || !res.data) throw new Error(res.error ?? 'Job not found');\nconst pipeline = res.passthrough ?? $('Prepare load job').item.json.pipeline;\nreturn {\n  json: {\n    job_id: res.data.id,\n    url: res.data.raw_url,\n    pipeline,\n    job: res.data,\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        256,
+        256
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "extract-load-request",
+      "name": "Prepare load job",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst id = row.job_id ?? row.job_ad_id ?? row.ingested_link_id;\nif (!id || row.ok === false) throw new Error('A valid job is required for extraction');\nreturn {json: {operation: 'get_job', payload: {id, passthrough: row}}};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        -192,
+        256
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "disabled": true,
+      "id": "1f902d3c-baaa-4873-b13b-efd81b0189b4",
+      "name": "Schedule extract queue",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "position": [
+        -1312,
+        208
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "extract-set-manual-limit",
+      "name": "Set manual limit",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-manual-limit",
+              "name": "limit",
+              "type": "number",
+              "value": 200
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        -1088,
+        400
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "id": "extract-set-schedule-limit",
+      "name": "Set schedule limit",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-schedule-limit",
+              "name": "limit",
+              "type": "number",
+              "value": 20
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        -1088,
+        208
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "id": "a5bf4378-31d9-43dd-ad36-1005f18e561a",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## extract.job_post (Queue Worker)\n\nIndependent scheduled worker (`filter_status = passed AND extract_status IS NULL`).\n- Loads batch via `repo.postgres` (`list_jobs_by_snapshot`, `ready_for_stage: 'extract'`)\n- Calls toolkit scraper service (`http://toolkit:8787/tools/scraper/scrape`)\n- Commits `extracted` with job patch, or `needs_human` / `unavailable` / `failed` event.",
+        "height": 200,
+        "width": 560
+      },
+      "position": [
+        -1088,
+        -160
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "35b6d863-f271-4e82-b139-fe5fe49974ba",
+      "name": "Unpack extract queue",
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { empty: true, stage: 'extract', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'extract',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'extract', ok: true } }];\n}\nreturn out;\n"
+      },
+      "position": [
+        -640,
+        256
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "3738e885-d865-4fad-8fee-824bf7ea8ec2",
+      "name": "When Executed by Another Workflow",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "position": [
+        -416,
+        448
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "c3d6042e-01f2-4bcd-b3ea-657f14026aed",
+      "name": "When clicking \u2018Execute workflow\u2019",
+      "parameters": {},
+      "position": [
+        -1312,
+        400
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

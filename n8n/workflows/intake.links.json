@@ -1,0 +1,173 @@
+{
+  "active": false,
+  "connections": {
+    "Load pending jobs": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Expand pipeline items",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare list request": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load pending jobs",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare list request",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "pL1k9mN2oQ3rT4sV",
+  "isArchived": false,
+  "name": "intake.links",
+  "nodes": [
+    {
+      "id": "89c6fdfb-92cd-424a-b203-f66020f42ea9",
+      "name": "Expand pipeline items",
+      "parameters": {
+        "jsCode": "\nconst item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { pipeline_stage: 'intake.links', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'intake.links',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? 'pending',\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { pipeline_stage: 'intake.links', ok: true, empty: true, message: 'no_pending_links' } }];\n}\nreturn out;\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        272,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "bcd1b483-861c-4bc1-af65-5b5605685f2f",
+      "name": "Load pending jobs",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        48,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "330a31cd-d299-44db-9d6f-76f77a29567a",
+      "name": "Prepare list request",
+      "parameters": {
+        "jsCode": "\nconst trigger = $('When Executed by Another Workflow').first().json;\nconst limit = Number(trigger.limit ?? 100) || 100;\nconst source = trigger.source ? String(trigger.source) : null;\nreturn [\n  {\n    json: {\n      operation: 'list_jobs_by_snapshot',\n      payload: { filter_status: 'pending', limit, source },\n    },\n  },\n];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        -176,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "b2069c18-9ad1-4010-b874-b27927938047",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## intake.links\n\nLists jobs with `filter_status=pending` from `job_current_state` via `repo.postgres` (read-only list op; snapshot kept current inside repo).\n\nOutputs one item per job for `filter.initial`.",
+        "height": 240,
+        "width": 420
+      },
+      "position": [
+        -432,
+        -16
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "389a5a71-cdac-47bb-a3c2-186d1fe694b8",
+      "name": "When Executed by Another Workflow",
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "limit",
+              "type": "number"
+            },
+            {
+              "name": "poll_gmail",
+              "type": "boolean"
+            },
+            {
+              "name": "source"
+            }
+          ]
+        }
+      },
+      "position": [
+        -400,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

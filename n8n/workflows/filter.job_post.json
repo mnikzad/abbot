@@ -1,0 +1,380 @@
+{
+  "active": true,
+  "connections": {
+    "Commit filter stage": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format filter output",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Evaluate & dedupe": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Commit filter stage",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Format filter output": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Collect filter batch",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Has filter jobs?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Evaluate & dedupe",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load filter queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Unpack filter queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Schedule filter queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load filter queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Unpack filter queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Has filter jobs?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Evaluate & dedupe",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When clicking \u2018Execute workflow\u2019": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load filter queue",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "qM2l0nO3pR4sU5tW",
+  "isArchived": false,
+  "name": "filter.job_post",
+  "nodes": [
+    {
+      "id": "c6b228d4-7871-4a2c-b34d-fac587a1ea74",
+      "name": "Collect filter batch",
+      "parameters": {
+        "jsCode": "return [{ json: { stage: 'filter', processed: $input.all().length } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        512,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "88d7040d-9bd9-4f16-8c43-d1e0e3728b14",
+      "name": "Commit filter stage",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        64,
+        224
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "731a2972-25d2-48c6-80fc-703493a4207d",
+      "name": "Evaluate & dedupe",
+      "parameters": {
+        "jsCode": "const HARD_REJECT = [/\\bc\\s*#\\b/i, /\\.net\\b/i, /\\bcsharp\\b/i, /\\bruby on rails\\b/i];\nconst NON_LATIN = /[^\\u0000-\\u024F\\s\u00b7|.,'\u2019()\\-]/;\n\nfunction evaluate(row) {\n  const meta = row.source_metadata ?? row.raw_payload?.intake ?? {};\n  const title = meta.title ?? row.title ?? '';\n  const company = meta.company ?? row.company ?? '';\n  const hay = [title, company, meta.location, meta.location_line, row.raw_url]\n    .filter(Boolean)\n    .join(' ');\n  for (const re of HARD_REJECT) {\n    if (re.test(hay)) return { pass: false, reason: 'hard_reject_stack', needs_page: false };\n  }\n  if (title && NON_LATIN.test(title)) {\n    return { pass: false, reason: 'non_latin_title', needs_page: false };\n  }\n  const needs_page = !title || !company;\n  return { pass: true, reason: needs_page ? 'needs_page' : 'email_snippet_ok', needs_page };\n}\n\nfunction checkDedupe(row, seenUrls) {\n  const canonical = String(row.raw_payload?.url ?? row.raw_url ?? '').trim();\n  if (canonical && seenUrls.has(canonical)) {\n    return { canonical_url: canonical, duplicate: true, reason: 'duplicate_in_batch' };\n  }\n  if (canonical) seenUrls.add(canonical);\n  return { canonical_url: canonical, duplicate: false, reason: 'primary_record' };\n}\n\nconst seenUrls = new Set();\nconst out = [];\nfor (const item of $input.all()) {\n  const row = item.json;\n  if (row.empty) continue;\n  const jobId = row.job_id ?? row.ingested_link_id ?? row.id;\n  if (!jobId) continue;\n\n  const filter = evaluate(row);\n  const dedupe = filter.pass ? checkDedupe(row, seenUrls) : { canonical_url: String(row.raw_url ?? ''), duplicate: false, reason: 'skipped_rejected' };\n  const status = !filter.pass ? 'rejected' : dedupe.duplicate ? 'duplicate' : 'passed';\n\n  out.push({\n    json: {\n      operation: 'commit_stage',\n      payload: {\n        job_id: jobId,\n        event: {\n          stage: 'filter',\n          event_type: 'status_change',\n          status,\n          payload: { filter, dedupe },\n        },\n        passthrough: {\n          ...row,\n          job_id: jobId,\n          ingested_link_id: jobId,\n          filter,\n          dedupe,\n          filter_status: status,\n        },\n      },\n    },\n  });\n}\nreturn out;\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        -160,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "f8c55d52-c601-40eb-bf1b-a5eec62e049f",
+      "name": "Format filter output",
+      "parameters": {
+        "jsCode": "const res = $input.item.json;\nconst pipeline = res.passthrough ?? {};\nif (!res.ok) {\n  return [{\n    json: {\n      ...pipeline,\n      pipeline_stage: 'filter.job_post',\n      ok: false,\n      error: res.error ?? 'commit_filter_failed',\n    },\n  }];\n}\nreturn [{\n  json: {\n    ...pipeline,\n    pipeline_stage: 'filter.job_post',\n    ok: true,\n  },\n}];\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        288,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "940565ec-d37b-45d2-a1bd-25eaa5b000b9",
+      "name": "Has filter jobs?",
+      "parameters": {
+        "options": {
+          "fallbackOutput": "extra"
+        },
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "has-filter",
+                    "leftValue": "={{ $json.empty !== true }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": true
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "has_jobs",
+              "renameOutput": true
+            }
+          ]
+        }
+      },
+      "position": [
+        -400,
+        224
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
+    },
+    {
+      "id": "dfc03ade-ece3-4c91-ab53-5ddbaf1ceb5c",
+      "name": "Load filter queue",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "list_jobs_by_snapshot",
+            "payload": "={{ { ready_for_stage: 'filter', limit: 100 } }}"
+          }
+        }
+      },
+      "position": [
+        -848,
+        224
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "67a80b6b-c8f7-4e37-93b9-e23921069674",
+      "name": "Schedule filter queue",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "position": [
+        -1088,
+        128
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "13ab9fb0-f991-4a39-9f22-a3e5e7902fba",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## filter.job_post (Queue Worker)\n\nIndependent scheduled worker (`filter_status = pending`).\n- Loads batch via `repo.postgres` (`list_jobs_by_snapshot`, `ready_for_stage: 'filter'`)\n- Hard-rejects known bad stacks/non-Latin titles (`rejected`) and checks URL dedupe (`duplicate`)\n- Commits `filter` (`passed` | `rejected` | `duplicate`) via `commit_stage`.",
+        "height": 220,
+        "width": 560
+      },
+      "position": [
+        -1088,
+        -160
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "b7439b70-8c84-452d-ae6a-4119fb0f6e6c",
+      "name": "Unpack filter queue",
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { empty: true, stage: 'filter', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'filter',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'filter', ok: true } }];\n}\nreturn out;\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        -624,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "8dadf67f-020f-4236-9755-aa08682c762c",
+      "name": "When Executed by Another Workflow",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "position": [
+        -416,
+        432
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "f7d3959c-1786-4844-84f6-d21950345c8c",
+      "name": "When clicking \u2018Execute workflow\u2019",
+      "parameters": {},
+      "position": [
+        -1088,
+        304
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

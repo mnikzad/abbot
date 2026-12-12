@@ -1,0 +1,157 @@
+{
+  "active": false,
+  "connections": {
+    "Prepare form prefill": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save application stub",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save application stub": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Finish form extract",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare form prefill",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "uQ6p4rS7tV8wX9yA",
+  "isArchived": false,
+  "name": "extract.form",
+  "nodes": [
+    {
+      "id": "1162aaef-73ae-4a2a-8435-618ecd718b7a",
+      "name": "Finish form extract",
+      "parameters": {
+        "jsCode": "\nconst res = $input.item.json;\nconst pipeline = res.passthrough ?? {};\nif (!res.ok) {\n  return [{ json: { ...pipeline, pipeline_stage: 'extract.form', ok: false, error: res.error ?? 'commit_stage_failed' } }];\n}\nconst event = res.data;\nreturn [{\n  json: {\n    ...pipeline,\n    pipeline_stage: 'extract.form',\n    ok: true,\n    application: event,\n    form_prefill: event.payload?.form_prefill,\n  },\n}];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        272,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "5b6a4e25-8ce6-4470-b24e-e5ed0d08808a",
+      "name": "Prepare form prefill",
+      "parameters": {
+        "jsCode": "\nconst row = $input.item.json;\nconst job = row.job_ad ?? row.job ?? {};\nconst assessment = row.assessment ?? {};\nconst form_prefill = {\n  version: 'stub_v1',\n  job_title: job.title ?? null,\n  company: job.company ?? null,\n  job_url: job.raw_payload?.url ?? job.raw_url ?? row.raw_url ?? null,\n  assessment_score: assessment.score ?? assessment.payload?.score ?? null,\n  fields: [],\n  notes: 'Stub prefill from email-sourced job facts; browser extract lands later.',\n};\nreturn [\n  {\n    json: {\n      operation: 'commit_stage',\n      payload: {\n        job_id: row.job_id ?? row.job_ad_id ?? row.ingested_link_id,\n        event: {\n          stage: 'apply',\n          event_type: 'status_change',\n          status: 'draft',\n          payload: { form_prefill },\n        },\n        passthrough: row,\n      },\n    },\n  },\n];\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        -176,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "0f709127-4756-4e7d-a84b-258be809c381",
+      "name": "Save application stub",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        48,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "bfc466e0-38ac-43dd-a242-695e809ad844",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## extract.form\n\nStub **apply** stage event with `form_prefill` in payload.",
+        "height": 240,
+        "width": 420
+      },
+      "position": [
+        -432,
+        -16
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "046b1a2c-9c6d-4c9f-a5ba-80a570cb55e8",
+      "name": "When Executed by Another Workflow",
+      "parameters": {},
+      "position": [
+        -400,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

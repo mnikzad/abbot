@@ -1,0 +1,364 @@
+{
+  "active": false,
+  "connections": {
+    "Has apply jobs?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "extract form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load apply queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Unpack apply queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Unpack apply queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Has apply jobs?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "extract form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When clicking \u2018Execute workflow\u2019": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load apply queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "brows and fill the form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "wait for submit",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "extract form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "fill the form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "fill the form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "wait for approval",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "wait for approval": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "brows and fill the form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "wait for submit": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "record",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "YeQoNyDVcOyrNPkY",
+  "isArchived": false,
+  "name": "apply.job_post",
+  "nodes": [
+    {
+      "id": "5aa763ed-8a6e-49c5-b710-689788bd68f8",
+      "name": "Has apply jobs?",
+      "parameters": {
+        "options": {
+          "fallbackOutput": "extra"
+        },
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "has-apply",
+                    "leftValue": "={{ $json.empty !== true }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": true
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "has_jobs",
+              "renameOutput": true
+            }
+          ]
+        }
+      },
+      "position": [
+        16,
+        0
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
+    },
+    {
+      "id": "37e97a09-98c6-45d7-86e7-88711ec9ea9e",
+      "name": "Load apply queue",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "list_jobs_by_snapshot",
+            "payload": "={{ { ready_for_stage: 'apply', limit: 1 } }}"
+          }
+        }
+      },
+      "position": [
+        -416,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "9cc367a0-fe9f-44af-bb7a-29978fcd9a8f",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## apply.job_post (Per-Job HITL Workflow)\n\nHuman-in-the-loop application workflow decoupled from `filter`, `extract`, and `assess`:\n- Triggered manually (pulls next 1 job with `assess_status = fit AND apply_status IS NULL`) or via `When Executed by Another Workflow` for a specific job.\n- Runs `extract.form` \u2192 form fill \u2192 `wait for approval` \u2192 browser prefill \u2192 `wait for submit` \u2192 `record`.",
+        "height": 220,
+        "width": 640
+      },
+      "position": [
+        -640,
+        -280
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "01295f74-7bdd-49d8-9e9b-3ed7a017905c",
+      "name": "Unpack apply queue",
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { empty: true, stage: 'apply', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'apply',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'apply', ok: true } }];\n}\nreturn out;\n"
+      },
+      "position": [
+        -192,
+        0
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "3afb72e2-7d14-4f94-8c1a-4fcdcbfae1d5",
+      "name": "When Executed by Another Workflow",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "position": [
+        16,
+        208
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "5f8d6829-f4ad-410e-8262-aeb9887a247d",
+      "name": "When clicking \u2018Execute workflow\u2019",
+      "parameters": {},
+      "position": [
+        -640,
+        0
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1
+    },
+    {
+      "id": "baaabdc5-8e7c-407a-87fc-cd68f6739cd3",
+      "name": "brows and fill the form",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        928,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "38858330-81a8-4df8-95a9-1a0ac1fc73b4",
+      "name": "extract form",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "extract.form",
+          "cachedResultUrl": "/workflow/uQ6p4rS7tV8wX9yA",
+          "mode": "list",
+          "value": "uQ6p4rS7tV8wX9yA"
+        }
+      },
+      "position": [
+        256,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "f396d6e0-3fd6-4d05-9956-0a1ae61277b8",
+      "name": "fill the form",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        480,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "c1f67e79-7936-47fd-b036-23e3cc35241f",
+      "name": "record",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        1376,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "d2660ffd-7270-4a65-b3eb-3a1ec29bc0f5",
+      "name": "wait for approval",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        704,
+        0
+      ],
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "webhookId": "3a8bda76-877c-488e-bc26-57d88a80e1bd"
+    },
+    {
+      "id": "1744f499-88c9-4a2b-8fec-95be50bdc3cc",
+      "name": "wait for submit",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        1152,
+        0
+      ],
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "webhookId": "3a8bda76-877c-488e-bc26-57d88a80e1bd"
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

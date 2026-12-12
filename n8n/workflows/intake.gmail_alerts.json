@@ -1,0 +1,206 @@
+{
+  "active": true,
+  "connections": {
+    "Extract links": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare link inserts",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Fetch full email body": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Extract links",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Ingest job alert email": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Fetch full email body",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare link inserts": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save ingested links",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "vhypwPcMPMF1NwLf",
+  "isArchived": false,
+  "name": "intake.gmail_alerts",
+  "nodes": [
+    {
+      "id": "c3d4e5f6-3333-4c33-9c33-000000000003",
+      "name": "Extract links",
+      "parameters": {
+        "jsCode": "function decodeHtml(s) {\n  return s\n    .replace(/&amp;/g, '&')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/&nbsp;/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction decodeHtmlText(s) {\n  return decodeHtml(s)\n    .replace(/&middot;/g, '\u00b7')\n    .replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(Number(n)));\n}\n\nconst urlRe = /https?:\\/\\/[^\\s<>\"'\\]\\)]+/gi;\nconst hrefRe = /href\\s*=\\s*[\"']([^\"']+)[\"']/gi;\nconst jobViewRe = /linkedin\\.com\\/comm\\/jobs\\/view\\/(\\d+)/i;\n\nfunction collectUrls(body) {\n  const links = new Set();\n  let m;\n  while ((m = urlRe.exec(body)) !== null) {\n    links.add(decodeHtml(m[0]).replace(/[.,;:!?)]+$/, ''));\n  }\n  while ((m = hrefRe.exec(body)) !== null) {\n    const href = decodeHtml(m[1]).trim();\n    if (/^https?:\\/\\//i.test(href)) {\n      links.add(href.replace(/[.,;:!?)]+$/, ''));\n    }\n  }\n  return [...links].sort();\n}\n\nfunction canonicalJobUrl(url) {\n  const m = url.match(jobViewRe);\n  if (!m) return null;\n  return `https://www.linkedin.com/comm/jobs/view/${m[1]}/`;\n}\n\nfunction parseCompanyLocation(line) {\n  const parts = line.split('\u00b7').map((p) => p.trim()).filter(Boolean);\n  return {\n    company: parts[0] ?? null,\n    location: parts.slice(1).join(' \u00b7 ') || null,\n    location_line: line.trim() || null,\n  };\n}\n\nfunction parseLinkedInJobCards(html) {\n  const cards = html.split(/data-test-id=[\"']job-card[\"']/i).slice(1);\n  const byJobId = new Map();\n\n  for (const card of cards) {\n    const idMatch = card.match(jobViewRe);\n    if (!idMatch) continue;\n    const linkedin_job_id = idMatch[1];\n    if (byJobId.has(linkedin_job_id)) continue;\n\n    const logoAlt = card.match(/alt=[\"']([^\"']+)[\"'][^>]*width=[\"']48[\"']/i);\n    const texts = [];\n    const textRe = />([^<]{2,200})</g;\n    let tm;\n    while ((tm = textRe.exec(card.slice(0, 12000))) !== null) {\n      const t = decodeHtmlText(tm[1]);\n      if (!t || t.startsWith('http') || /webkit|mso-table/i.test(t)) continue;\n      texts.push(t);\n    }\n\n    const title = texts[0] ?? null;\n    const locLine = texts[1] ?? null;\n    const parsed = locLine\n      ? parseCompanyLocation(locLine)\n      : { company: logoAlt?.[1] ?? null, location: null, location_line: null };\n\n    const salary_hint =\n      texts.find((t) => /\\/\\s*year|\\/\\s*yr|\u20ac|\\$|EUR|USD/i.test(t)) ?? null;\n\n    byJobId.set(linkedin_job_id, {\n      linkedin_job_id,\n      title,\n      company: parsed.company ?? logoAlt?.[1] ?? null,\n      location: parsed.location,\n      location_line: parsed.location_line,\n      salary_hint,\n    });\n  }\n\n  return byJobId;\n}\n\nfunction extract(item) {\n  const html = String(item.html ?? item.textHtml ?? item.bodyHtml ?? '');\n  const text = String(item.text ?? item.textPlain ?? item.snippet ?? '');\n  const body = html.length > text.length ? html : text;\n\n  const messageId = item.id ?? item.messageId ?? '';\n  const receivedAt = item.internalDate\n    ? new Date(Number(item.internalDate)).toISOString()\n    : (item.date ?? new Date().toISOString());\n\n  const jobCards = parseLinkedInJobCards(html);\n  const jobLinkSubstring = 'linkedin.com/comm/jobs/view';\n  const allUrls = new Set();\n  for (const card of jobCards.values()) {\n    const url = canonicalJobUrl(`https://www.linkedin.com/comm/jobs/view/${card.linkedin_job_id}/`);\n    if (url) allUrls.add(url);\n  }\n  for (const url of collectUrls(body)) {\n    if (!url.includes(jobLinkSubstring)) continue;\n    const canonical = canonicalJobUrl(url);\n    if (canonical) allUrls.add(canonical);\n  }\n  const links = [...allUrls].sort();\n  const jobs = links.map((raw_url) => {\n    const m = raw_url.match(jobViewRe);\n    const id = m?.[1];\n    const card = id ? jobCards.get(id) : null;\n    return {\n      raw_url,\n      linkedin_job_id: id ?? null,\n      title: card?.title ?? null,\n      company: card?.company ?? null,\n      location: card?.location ?? null,\n      location_line: card?.location_line ?? null,\n      salary_hint: card?.salary_hint ?? null,\n    };\n  });\n\n  return {\n    emailMessageId: messageId,\n    emailReceivedAt: receivedAt,\n    emailSubject: item.subject ?? item.headers?.subject ?? '',\n    emailFrom: item.from?.text ?? item.from ?? item.headers?.from ?? null,\n    links,\n    jobs,\n    linkCount: links.length,\n    bodyChars: body.length,\n    extractionVersion: 'linkedin-alert-v4',\n  };\n}\n\nreturn $input.all().map((inputItem) => ({ json: extract(inputItem.json) }));\n"
+      },
+      "position": [
+        48,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aacVeaX94CLxsPlD",
+          "name": "Gmail account"
+        }
+      },
+      "id": "c3d4e5f6-3333-4c33-9c33-000000000002",
+      "name": "Fetch full email body",
+      "parameters": {
+        "messageId": "={{ $json.id }}",
+        "operation": "get",
+        "options": {},
+        "simple": false
+      },
+      "position": [
+        -176,
+        240
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "webhookId": "b22e6656-c3bb-4ca7-b5b3-a49407da2775"
+    },
+    {
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aacVeaX94CLxsPlD",
+          "name": "Gmail account"
+        }
+      },
+      "id": "c3d4e5f6-3333-4c33-9c33-000000000001",
+      "name": "Ingest job alert email",
+      "parameters": {
+        "filters": {
+          "q": "label:job/alerts"
+        },
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        }
+      },
+      "position": [
+        -400,
+        240
+      ],
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "c3d4e5f6-3333-4c33-9c33-000000000005",
+      "name": "Prepare link inserts",
+      "parameters": {
+        "jsCode": "function buildSourceMetadata(email, job, messageId) {\n  const meta = {\n    provider: 'linkedin_job_alert',\n    email_message_id: messageId,\n    email_subject: email.emailSubject ?? null,\n    email_received_at: email.emailReceivedAt ?? null,\n    email_from: email.emailFrom ?? null,\n    extraction_version: email.extractionVersion ?? null,\n  };\n  if (!job) return meta;\n  return {\n    ...meta,\n    linkedin_job_id: job.linkedin_job_id ?? null,\n    title: job.title ?? null,\n    company: job.company ?? null,\n    location: job.location ?? null,\n    location_line: job.location_line ?? null,\n    salary_hint: job.salary_hint ?? null,\n  };\n}\n\nconst out = [];\nfor (const item of $input.all()) {\n  const email = item.json;\n  const messageId = String(email.emailMessageId ?? '');\n  const entries =\n    Array.isArray(email.jobs) && email.jobs.length > 0\n      ? email.jobs\n      : (Array.isArray(email.links) ? email.links : []).map((raw_url) => ({ raw_url }));\n\n  entries.forEach((job, index) => {\n    const raw_url = job.raw_url;\n    if (!raw_url) return;\n  out.push({\n    json: {\n      operation: 'commit_stage',\n      payload: (() => {\n        const intakeMeta = buildSourceMetadata(\n          email,\n          job.linkedin_job_id || job.title || job.company ? job : null,\n          messageId,\n        );\n        return {\n          job_upsert: {\n            source: 'gmail',\n            source_id: `${messageId}:${index}`,\n            raw_url,\n            title: job.title ?? null,\n            company: job.company ?? null,\n            description: null,\n            raw_payload: { intake: intakeMeta },\n          },\n          event: {\n            stage: 'filter',\n            event_type: 'status_change',\n            status: 'pending',\n            only_if_missing_stage: true,\n            payload: { intake: intakeMeta },\n          },\n        };\n      })(),\n      emailMessageId: messageId,\n      emailSubject: email.emailSubject ?? null,\n      raw_url,\n    },\n  });\n  });\n}\nreturn out;\n"
+      },
+      "position": [
+        288,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "c3d4e5f6-3333-4c33-9c33-000000000006",
+      "name": "Save ingested links",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        528,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "c3d4e5f6-3333-4c33-9c33-000000000004",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## intake.gmail.alerts\n\n**Ingest** \u2192 Gmail trigger + full body fetch.\n\n**Extract links** \u2192 LinkedIn job URLs + per-job metadata (title, company, location, salary hint when present).\n\n**Save ingested links** \u2192 `repo.postgres` (`insert_ingested_link`) one row per link; `source_id` = `{messageId}:{index}`; `source_metadata` holds email + alert fields for pre-extract filtering.\n\nFull job-post parsing remains in `extract.*` downstream.",
+        "height": 240,
+        "width": 380
+      },
+      "position": [
+        -432,
+        -16
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

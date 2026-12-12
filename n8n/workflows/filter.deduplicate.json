@@ -1,0 +1,157 @@
+{
+  "active": false,
+  "connections": {
+    "Get job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Attach dedupe metadata",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Get job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load job",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "sO4n2pQ5rT6uW7vY",
+  "isArchived": false,
+  "name": "filter.deduplicate",
+  "nodes": [
+    {
+      "id": "3d304e3a-3f40-401e-a16b-59ce7919afbb",
+      "name": "Attach dedupe metadata",
+      "parameters": {
+        "jsCode": "\nconst res = $input.item.json;\nconst pipeline = $('Load job').item.json.pipeline ?? {};\nif (!res.ok) {\n  return [{ json: { ...pipeline, pipeline_stage: 'filter.deduplicate', ok: false, error: res.error ?? 'get_job_failed' } }];\n}\nconst job = res.data;\nconst canonical = String(job.raw_payload?.url ?? job.raw_url ?? pipeline.raw_url ?? '');\nconst dedupe = { canonical_url: canonical, duplicate: false, reason: 'primary_record' };\nreturn [{ json: { ...pipeline, job, job_ad: job, dedupe, pipeline_stage: 'filter.deduplicate', ok: true } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        272,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "c07d9957-88ee-4f92-8606-cf169113ebe3",
+      "name": "Get job",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        48,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "1e9d8d9b-dad0-46a0-b925-7246fffecbf4",
+      "name": "Load job",
+      "parameters": {
+        "jsCode": "\nconst row = $input.item.json;\nconst jobId = row.job_id ?? row.job_ad_id ?? row.ingested_link_id;\nreturn [{ json: { operation: 'get_job', payload: { id: jobId }, pipeline: row } }];\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        -176,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "f2c6b80d-5c12-4612-9a0b-5ef048016fa5",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## filter.deduplicate\n\nLoads canonical `jobs` row and attaches `dedupe` metadata.",
+        "height": 240,
+        "width": 420
+      },
+      "position": [
+        -432,
+        -16
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "c747f1b8-fa2c-4cab-8038-ca7986bb9298",
+      "name": "When Executed by Another Workflow",
+      "parameters": {},
+      "position": [
+        -400,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
