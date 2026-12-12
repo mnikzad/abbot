@@ -9,10 +9,12 @@ from core.config import settings
 from core.exceptions import EngineUnavailableError
 from services.browser.agent_browser import AgentBrowserService
 from services.browser.base import BrowserEngine
+from services.browser.playwright_browser import PlaywrightBrowserService
 from services.browser.registry import browser_registry
 from services.web.base import EngineExecutionError, PageContent, PageFetcher
 from services.web.http_fetch import HttpFetchService
 from tools.job_scraper.models import JobPage
+from tools.job_scraper.parser import expand_collapsed_description
 from tools.job_scraper.schemas import (
     RawPayloadPatch,
     RetrievalMetadata,
@@ -38,7 +40,7 @@ class JobScraper(ABC):
 class BaseJobScraper(JobScraper, ABC):
     """Shared template for single-backend scrapers that fetch PageContent."""
 
-    tier: Literal["http", "agent_browser"]
+    tier: Literal["http", "agent_browser", "playwright"]
 
     @abstractmethod
     async def _fetch(self, request: ScrapeRequest) -> tuple[PageContent, str]:
@@ -129,16 +131,31 @@ class HttpJobScraper(BaseJobScraper):
 class BrowserJobScraper(BaseJobScraper):
     """Tier 2 scraper using a rendered browser engine."""
 
-    tier = "agent_browser"
+    tier: Literal["http", "agent_browser", "playwright"] = "agent_browser"
 
-    def __init__(self, engine: BrowserEngine | None = None) -> None:
+    def __init__(
+        self,
+        engine: BrowserEngine | None = None,
+        *,
+        engine_name: Literal["agent_browser", "playwright"] = "agent_browser",
+    ) -> None:
         self._engine = engine
+        resolved_name = engine.name if engine is not None else engine_name
+        self._engine_name: Literal["agent_browser", "playwright"] = (
+            "playwright" if resolved_name == "playwright" else "agent_browser"
+        )
+        self.tier = self._engine_name
 
     def _resolve_engine(self) -> BrowserEngine:
         if self._engine is not None:
             return self._engine
-        return browser_registry.get("agent_browser") or browser_registry.register_if_absent(
-            "agent_browser", AgentBrowserService
+        factory = (
+            PlaywrightBrowserService
+            if self._engine_name == "playwright"
+            else AgentBrowserService
+        )
+        return browser_registry.get(self._engine_name) or browser_registry.register_if_absent(
+            self._engine_name, factory
         )
 
     async def _fetch(self, request: ScrapeRequest) -> tuple[PageContent, str]:
@@ -147,6 +164,7 @@ class BrowserJobScraper(BaseJobScraper):
             request.url,
             wait_for_selector=request.wait_for_selector,
             min_chars=settings.min_chars,
+            on_ready=expand_collapsed_description,
         )
         return content, engine.name
 

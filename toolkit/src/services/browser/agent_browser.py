@@ -3,14 +3,17 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import shutil
+import socket
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from core.config import settings
-from services.browser.base import get_profile_lock
+from services.browser.base import OnReadyHook, get_profile_lock
 from services.web.base import (
     EngineExecutionError,
     EngineUnavailableError,
@@ -20,10 +23,7 @@ from services.web.html_parser import extract_text
 
 logger = logging.getLogger("toolkit.services.agent_browser")
 
-_EXPAND_LABEL_RE = re.compile(
-    r"\b(?:see\s+more|show\s+more|read\s+more|view\s+more)\b",
-    re.IGNORECASE,
-)
+_SINGLETON_FILES = ("SingletonLock", "SingletonSocket", "SingletonCookie")
 
 
 @dataclass(slots=True)
@@ -36,9 +36,34 @@ class CommandOutput:
 
 
 def resolve_agent_browser(binary: str | None = None) -> str | None:
-    """Resolve the agent-browser executable path if installed."""
+    """Locate the agent-browser CLI binary on PATH (or via explicit path)."""
     target = binary or settings.agent_browser_bin
+    if os.path.isabs(target) or os.sep in target:
+        candidate = Path(target)
+        return str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else None
     return shutil.which(target)
+
+
+def _clear_stale_profile_locks(profile_dir: Path) -> None:
+    """Remove Chromium Singleton* locks left behind by a dead process or prior container."""
+    lock_path = profile_dir / "SingletonLock"
+    if lock_path.is_symlink():
+        try:
+            host, sep, pid_str = os.readlink(lock_path).rpartition("-")
+        except OSError:
+            host, sep, pid_str = "", "", ""
+        if sep and host == socket.gethostname() and pid_str.isdigit():
+            try:
+                os.kill(int(pid_str), 0)
+                return
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                return
+    for name in _SINGLETON_FILES:
+        path = profile_dir / name
+        if path.exists() or path.is_symlink():
+            path.unlink(missing_ok=True)
 
 
 def parse_cli_json(raw: str) -> Any:
@@ -53,17 +78,15 @@ def parse_cli_json(raw: str) -> Any:
 
     if isinstance(parsed, dict) and "success" in parsed:
         if parsed.get("success") is False:
-            error_msg = (
-                parsed.get("error") or parsed.get("message") or "agent-browser error"
-            )
-            raise EngineExecutionError(str(error_msg), tool="agent_browser")
+            msg = parsed.get("error") or parsed.get("message") or "agent-browser error"
+            raise EngineExecutionError(str(msg), tool="agent_browser")
         if "data" in parsed:
             return parsed["data"]
     return parsed
 
 
-def find_expand_ref(snapshot_data: Any) -> str | None:
-    """Find an interactive ref for a 'See more' / 'Show more' button in snapshot -i --json."""
+def find_matching_ref(snapshot_data: Any, pattern: re.Pattern[str]) -> str | None:
+    """Find the first interactive button/link ref matching pattern in snapshot -i output."""
     if isinstance(snapshot_data, dict):
         refs = snapshot_data.get("refs")
         if isinstance(refs, dict):
@@ -72,50 +95,35 @@ def find_expand_ref(snapshot_data: Any) -> str | None:
                     continue
                 role = str(meta.get("role") or "").lower()
                 name = str(meta.get("name") or meta.get("label") or "")
-                if role in {"button", "link", ""} and _EXPAND_LABEL_RE.search(name):
+                if role in {"button", "link", ""} and pattern.search(name):
                     return ref_id if str(ref_id).startswith("@") else f"@{ref_id}"
-
-        nodes = snapshot_data.get("nodes") or snapshot_data.get("elements")
-        if isinstance(nodes, list):
-            for node in nodes:
-                found = find_expand_ref(node)
+        for key in ("nodes", "elements", "snapshot"):
+            if snapshot_data.get(key) is not None:
+                found = find_matching_ref(snapshot_data[key], pattern)
                 if found:
                     return found
-
-        snapshot_text = snapshot_data.get("snapshot")
-        if isinstance(snapshot_text, str):
-            return find_expand_ref(snapshot_text)
-
-    if isinstance(snapshot_data, list):
+    elif isinstance(snapshot_data, list):
         for item in snapshot_data:
-            if isinstance(item, dict):
-                role = str(item.get("role") or "").lower()
-                name = str(item.get("name") or item.get("text") or "")
-                ref = item.get("ref") or item.get("id")
-                if (
-                    ref
-                    and role in {"button", "link", ""}
-                    and _EXPAND_LABEL_RE.search(name)
-                ):
-                    ref_str = str(ref)
-                    return ref_str if ref_str.startswith("@") else f"@{ref_str}"
-                nested = find_expand_ref(item)
-                if nested:
-                    return nested
-
-    if isinstance(snapshot_data, str):
+            if not isinstance(item, dict):
+                continue
+            role = str(item.get("role") or "").lower()
+            name = str(item.get("name") or item.get("text") or "")
+            ref = item.get("ref") or item.get("id")
+            if ref and role in {"button", "link", ""} and pattern.search(name):
+                return str(ref) if str(ref).startswith("@") else f"@{ref}"
+            if found := find_matching_ref(list(item.values()), pattern):
+                return found
+    elif isinstance(snapshot_data, str):
         for line in snapshot_data.splitlines():
-            if _EXPAND_LABEL_RE.search(line):
-                ref_match = re.search(r"(?:\[ref=(@?e\d+)\]|(@e\d+))", line)
-                if ref_match:
-                    ref_val = ref_match.group(1) or ref_match.group(2)
-                    return ref_val if ref_val.startswith("@") else f"@{ref_val}"
-
+            if pattern.search(line):
+                if m := re.search(r"(?:\[ref=(@?e\d+)\]|(@e\d+))", line):
+                    val = m.group(1) or m.group(2)
+                    return val if val.startswith("@") else f"@{val}"
     return None
 
 
 class AgentBrowserService:
-    """Shared Tier 2 browser engine backed by agent-browser (--profile or --cdp)."""
+    """Pure browser service backed by agent-browser (--profile or --cdp)."""
 
     name = "agent_browser"
 
@@ -128,21 +136,15 @@ class AgentBrowserService:
         timeout_seconds: int | None = None,
         settle_seconds: int | None = None,
         wait_ms: int | None = None,
+        idle_timeout_ms: int | None = None,
     ) -> None:
         self.binary = binary or settings.agent_browser_bin
         self.profile_dir = (profile_dir or settings.profile_dir).expanduser()
         self.cdp_url = settings.cdp_url if cdp_url is None else (cdp_url or None)
-        self.timeout_seconds = (
-            settings.render_timeout_seconds
-            if timeout_seconds is None
-            else timeout_seconds
-        )
-        self.settle_seconds = (
-            settings.render_settle_seconds
-            if settle_seconds is None
-            else settle_seconds
-        )
+        self.timeout_seconds = settings.render_timeout_seconds if timeout_seconds is None else timeout_seconds
+        self.settle_seconds = settings.render_settle_seconds if settle_seconds is None else settle_seconds
         self.wait_ms = settings.render_wait_ms if wait_ms is None else wait_ms
+        self.idle_timeout_ms = settings.browser_idle_timeout_ms if idle_timeout_ms is None else idle_timeout_ms
 
     @property
     def binary_path(self) -> str | None:
@@ -152,7 +154,7 @@ class AgentBrowserService:
         return self.binary_path is not None
 
     def _build_base_flags(self) -> list[str]:
-        """Return either --cdp <url> or --profile <dir> (never both)."""
+        """Return either --cdp <url> or --profile <dir>."""
         if self.cdp_url:
             return ["--cdp", self.cdp_url]
         flags = ["--profile", str(self.profile_dir)]
@@ -160,42 +162,53 @@ class AgentBrowserService:
             flags.extend(["--executable-path", "/usr/bin/chromium"])
         return flags
 
+    async def click_matching(self, pattern: re.Pattern[str]) -> bool:
+        """InteractivePage implementation: snapshot -i and click first matching ref."""
+        ref = find_matching_ref(await self._run_json("snapshot", "-i"), pattern)
+        if not ref:
+            return False
+        await self._run_cli("click", ref)
+        await asyncio.sleep(0.3)
+        return True
+
+    async def close(self) -> None:
+        """Close the active agent-browser session."""
+        with suppress(BaseException):
+            await asyncio.shield(self._run_cli("close", timeout_seconds=5.0))
+
     async def _run_cli(
         self,
         *args: str,
         timeout_seconds: float | None = None,
-        use_target_flags: bool = True,
     ) -> CommandOutput:
         exe = resolve_agent_browser(self.binary)
         if not exe:
-            raise EngineUnavailableError(
-                f"'{self.binary}' CLI was not found on PATH",
-                tool="agent_browser",
-            )
+            raise EngineUnavailableError(f"'{self.binary}' CLI was not found on PATH", tool="agent_browser")
 
-        cmd = [exe]
-        if use_target_flags:
-            cmd.extend(self._build_base_flags())
-        cmd.extend(args)
+        cmd = [exe, *self._build_base_flags(), *args]
+        effective_timeout = float(self.timeout_seconds if timeout_seconds is None else timeout_seconds)
+        env = os.environ.copy()
+        if not self.cdp_url and self.idle_timeout_ms is not None:
+            env["AGENT_BROWSER_IDLE_TIMEOUT_MS"] = str(self.idle_timeout_ms)
 
-        effective_timeout = float(
-            self.timeout_seconds if timeout_seconds is None else timeout_seconds
-        )
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=env,
         )
         try:
-            stdout_b, stderr_b = await asyncio.wait_for(
-                proc.communicate(), timeout=effective_timeout
-            )
+            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=effective_timeout)
+        except asyncio.CancelledError:
+            if proc.returncode is None:
+                with suppress(ProcessLookupError):
+                    proc.kill()
+                await proc.wait()
+            raise
         except TimeoutError as exc:
             if proc.returncode is None:
-                try:
+                with suppress(ProcessLookupError):
                     proc.kill()
-                except ProcessLookupError:
-                    pass
                 await proc.wait()
             raise EngineExecutionError(
                 f"agent-browser command timed out after {effective_timeout}s: {' '.join(args)}",
@@ -206,18 +219,13 @@ class AgentBrowserService:
         stderr = stderr_b.decode("utf-8", errors="replace")
         if proc.returncode != 0:
             detail = stderr.strip() or stdout.strip() or f"exit code {proc.returncode}"
-            raise EngineExecutionError(
-                f"agent-browser {' '.join(args[:2])} failed: {detail}",
-                tool="agent_browser",
-            )
+            raise EngineExecutionError(f"agent-browser {' '.join(args[:2])} failed: {detail}", tool="agent_browser")
         return CommandOutput(returncode=proc.returncode, stdout=stdout, stderr=stderr)
 
     async def _run_json(self, *args: str, timeout_seconds: float | None = None) -> Any:
-        out = await self._run_cli(*args, "--json", timeout_seconds=timeout_seconds)
-        return parse_cli_json(out.stdout)
+        return parse_cli_json((await self._run_cli(*args, "--json", timeout_seconds=timeout_seconds)).stdout)
 
     async def fetch(self, url: str) -> PageContent:
-        """PageFetcher adapter delegating to fetch_page."""
         return await self.fetch_page(url)
 
     async def fetch_page(
@@ -226,23 +234,21 @@ class AgentBrowserService:
         *,
         wait_for_selector: str | None = None,
         min_chars: int = 250,
+        on_ready: OnReadyHook | None = None,
     ) -> PageContent:
         if not self.is_available():
-            raise EngineUnavailableError(
-                f"'{self.binary}' CLI was not found on PATH",
-                tool="agent_browser",
-            )
+            raise EngineUnavailableError(f"'{self.binary}' CLI was not found on PATH", tool="agent_browser")
 
         if self.cdp_url:
             return await self._fetch_page_unlocked(
-                url, wait_for_selector=wait_for_selector, min_chars=min_chars
+                url, wait_for_selector=wait_for_selector, min_chars=min_chars, on_ready=on_ready
             )
 
         self.profile_dir.mkdir(parents=True, exist_ok=True)
-        lock = get_profile_lock(self.profile_dir)
-        async with lock:
+        async with get_profile_lock(self.profile_dir):
+            _clear_stale_profile_locks(self.profile_dir)
             return await self._fetch_page_unlocked(
-                url, wait_for_selector=wait_for_selector, min_chars=min_chars
+                url, wait_for_selector=wait_for_selector, min_chars=min_chars, on_ready=on_ready
             )
 
     async def _fetch_page_unlocked(
@@ -251,97 +257,50 @@ class AgentBrowserService:
         *,
         wait_for_selector: str | None,
         min_chars: int,
+        on_ready: OnReadyHook | None,
     ) -> PageContent:
         warnings: list[str] = []
         try:
-            # 1. Abort heavy non-text assets to reduce latency.
-            for rtype in ("image", "media", "font"):
-                try:
-                    await self._run_cli(
-                        "network", "route", "*", "--resource-type", rtype, "--abort"
-                    )
-                except EngineExecutionError as exc:
-                    warnings.append(f"resource block ({rtype}) skipped: {exc.message}")
-
-            # 2. Navigate and wait for DOM content + rendered text.
             await self._run_cli("open", url)
             await self._run_cli("wait", "--load", "domcontentloaded")
-
-            try:
+            with suppress(EngineExecutionError):
                 await self._run_cli(
                     "wait",
                     "--fn",
                     f"document.body && document.body.innerText.trim().length >= {int(min_chars)}",
                     timeout_seconds=float(self.settle_seconds),
                 )
-            except EngineExecutionError:
-                logger.debug("%s produced thin text within settle budget", url)
-
             if wait_for_selector:
                 await self._run_cli("wait", wait_for_selector)
-
             if self.wait_ms > 0:
                 await asyncio.sleep(self.wait_ms / 1000.0)
 
-            # 3. Expand truncated descriptions (e.g. LinkedIn "See more").
-            try:
-                snap_data = await self._run_json("snapshot", "-i")
-                expand_ref = find_expand_ref(snap_data)
-                if expand_ref:
-                    await self._run_cli("click", expand_ref)
-                    await asyncio.sleep(0.3)
-            except EngineExecutionError as exc:
-                warnings.append(f"expand-description check skipped: {exc.message}")
+            if on_ready is not None:
+                try:
+                    await on_ready(self)
+                except EngineExecutionError as exc:
+                    warnings.append(f"on_ready hook skipped: {exc.message}")
 
-            # 4. Extract final URL, full DOM HTML, and visible body text.
-            final_url_data = await self._run_json("get", "url")
-            final_url = (
-                final_url_data.get("url")
-                if isinstance(final_url_data, dict)
-                else str(final_url_data or url)
-            ) or url
+            url_data = await self._run_json("get", "url")
+            final_url = (url_data.get("url") if isinstance(url_data, dict) else str(url_data or url)) or url
 
             html: str | None = None
             try:
-                html_data = await self._run_json(
-                    "eval", "document.documentElement.outerHTML"
+                html_data = await self._run_json("eval", "document.documentElement.outerHTML")
+                html = (html_data.get("result") or html_data.get("value")) if isinstance(html_data, dict) else (
+                    html_data if isinstance(html_data, str) else None
                 )
-                if isinstance(html_data, dict):
-                    html = html_data.get("result") or html_data.get("value")
-                elif isinstance(html_data, str):
-                    html = html_data
             except EngineExecutionError as exc:
-                warnings.append(
-                    f"DOM HTML eval failed, falling back to get text: {exc.message}"
-                )
+                warnings.append(f"DOM HTML eval failed, falling back to get text: {exc.message}")
 
-            text = ""
-            if html:
-                text = extract_text(html)
-
-            # Also check `get text body` in case Shadow DOM / innerText captured more.
-            try:
-                text_data = await self._run_json("get", "text", "body")
-                body_text = (
-                    text_data.get("text")
-                    if isinstance(text_data, dict)
-                    else (str(text_data) if text_data else "")
-                )
-                if body_text and len(body_text.strip()) > len(text):
+            text = extract_text(html) if html else ""
+            if not text.strip():
+                with suppress(EngineExecutionError):
+                    text_data = await self._run_json("get", "text", "body")
+                    body_text = text_data.get("text") if isinstance(text_data, dict) else str(text_data or "")
                     text = body_text.strip()
-            except EngineExecutionError:
-                pass
 
-            return PageContent(
-                url=url,
-                final_url=final_url,
-                status_code=200,
-                html=html,
-                text=text,
-                warnings=warnings,
-            )
-        finally:
-            try:
-                await self._run_cli("close", timeout_seconds=5.0)
-            except Exception:
-                pass
+            return PageContent(url=url, final_url=final_url, status_code=200, html=html, text=text, warnings=warnings)
+        except BaseException:
+            await self.close()
+            raise

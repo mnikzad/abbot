@@ -1,0 +1,822 @@
+{
+  "active": true,
+  "connections": {
+    "PG commit_stage patch_job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit event",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PG find stale snapshots": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Repair: expand stale jobs",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PG get_job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format success",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PG insert_job_event insert event": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "PG update job snapshot",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PG list_jobs_by_snapshot": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format success",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PG update job snapshot": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Restore write result shape",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "PG upsert_job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit event",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit event": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "PG insert_job_event insert event",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit patch": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "PG commit_stage patch_job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit upsert": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "PG upsert_job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Repair: expand stale jobs": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "PG update job snapshot",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Repair: prepare stale list": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "PG find stale snapshots",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Restore write result shape": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format success",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Route job write": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit upsert",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit patch",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit event",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Route operation": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Route job write",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "PG list_jobs_by_snapshot",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "PG get_job",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Unknown operation",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Scheduled snapshot repair": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Repair: prepare stale list",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Unpack operation + payload": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Route operation",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Unpack operation + payload",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "dbRepoPipeline001",
+  "isArchived": false,
+  "name": "repo.postgres",
+  "nodes": [
+    {
+      "id": "441016d4-8988-46aa-acf1-f4d66b155474",
+      "name": "Format error",
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst message =\n  item.message ||\n  item.description ||\n  (item.error && item.error.message) ||\n  (typeof item.error === 'string' ? item.error : null) ||\n  'database_error';\nreturn [{ json: { ok: false, error: String(message) } }];\n"
+      },
+      "position": [
+        1328,
+        1936
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "756aee6b-26b3-4019-ba8b-14e403d233f6",
+      "name": "Format success",
+      "parameters": {
+        "jsCode": "const items = $input.all();\nlet unpacked = [];\ntry {\n  unpacked = $('Unpack operation + payload').all();\n} catch {\n  unpacked = [];\n}\nif (unpacked.length > 1) {\n  return items.map((item, idx) => {\n    const row = item.json && Object.keys(item.json).length > 0 ? item.json : null;\n    const srcIdx = typeof item.pairedItem === 'number'\n      ? item.pairedItem\n      : item.pairedItem?.item ?? idx;\n    const passthrough = unpacked[srcIdx]?.json?._passthrough;\n    const out = { ok: true, data: row };\n    if (passthrough !== undefined && passthrough !== null) {\n      out.passthrough = passthrough;\n    }\n    return { json: out, pairedItem: item.pairedItem ?? { item: idx } };\n  });\n}\nconst rows = items\n  .map((i) => i.json)\n  .filter((row) => row && Object.keys(row).length > 0);\nlet data;\nif (rows.length === 0) data = null;\nelse if (rows.length === 1) data = rows[0];\nelse data = rows;\nconst passthrough = unpacked[0]?.json?._passthrough;\nconst out = { ok: true, data };\nif (passthrough !== undefined && passthrough !== null) {\n  out.passthrough = passthrough;\n}\nreturn [{ json: out }];"
+      },
+      "position": [
+        1536,
+        2448
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "f3f4de08-c896-418d-b54e-777269a7c40b",
+      "name": "PG commit_stage patch_job",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.id ?? null, $json.title ?? null, $json.company ?? null, $json.description ?? null, JSON.stringify($json.raw_payload_patch ?? {})] }}"
+        },
+        "query": "UPDATE jobs\nSET\n  title = COALESCE($2::text, title),\n  company = COALESCE($3::text, company),\n  description = COALESCE($4::text, description),\n  raw_payload = raw_payload || COALESCE($5::jsonb, '{}'::jsonb)\nWHERE id = $1::uuid\nRETURNING id AS job_id"
+      },
+      "position": [
+        416,
+        1696
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "59846739-6e8d-4ac7-90fc-a9803b280b1d",
+      "name": "PG find stale snapshots",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ $json.limit ?? 200 }}"
+        },
+        "query": "WITH latest AS (\n  SELECT DISTINCT ON (e.job_id, e.stage)\n    e.job_id, e.stage, e.status\n  FROM job_events e\n  ORDER BY e.job_id, e.stage, e.created_at DESC, e.id DESC\n), expected AS (\n  SELECT\n    job_id,\n    max(status) FILTER (WHERE stage = 'filter') AS filter_status,\n    max(status) FILTER (WHERE stage = 'extract') AS extract_status,\n    max(status) FILTER (WHERE stage = 'assess') AS assess_status,\n    max(status) FILTER (WHERE stage = 'apply') AS apply_status\n  FROM latest\n  GROUP BY job_id\n)\nSELECT e.job_id,\n  CASE WHEN s.job_id IS NULL THEN 'missing_snapshot' ELSE 'status_mismatch' END AS stale_reason\nFROM expected e\nLEFT JOIN job_current_state s ON s.job_id = e.job_id\nWHERE s.job_id IS NULL\n   OR s.filter_status IS DISTINCT FROM e.filter_status\n   OR s.extract_status IS DISTINCT FROM e.extract_status\n   OR s.assess_status IS DISTINCT FROM e.assess_status\n   OR s.apply_status IS DISTINCT FROM e.apply_status\nORDER BY e.job_id\nLIMIT GREATEST(COALESCE($1::int, 200), 1)"
+      },
+      "position": [
+        -304,
+        1520
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "a9dbb601-9749-4a51-ae20-392c0dfff293",
+      "name": "PG get_job",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ $json.id }}"
+        },
+        "query": "SELECT\n  j.*,\n  s.filter_status,\n  s.extract_status,\n  s.assess_status,\n  s.apply_status\nFROM jobs j\nLEFT JOIN job_current_state s ON s.job_id = j.id\nWHERE j.id = $1::uuid\nLIMIT 1"
+      },
+      "position": [
+        1104,
+        2704
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "102ca1e0-22ed-4e6b-8627-23a53499e848",
+      "name": "PG insert_job_event insert event",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.job_id ?? null, $json.stage ?? null, $json.event_type ?? null, $json.status ?? null, JSON.stringify($json.payload ?? {}), $json.only_if_missing_stage ?? false] }}"
+        },
+        "query": "WITH ins AS (\n  INSERT INTO job_events (job_id, stage, event_type, status, payload)\n  SELECT\n    $1::uuid,\n    $2::text,\n    $3::text,\n    $4::text,\n    COALESCE($5::jsonb, '{}'::jsonb)\n  WHERE NOT COALESCE($6::boolean, false)\n     OR NOT EXISTS (\n       SELECT 1 FROM job_events e WHERE e.job_id = $1::uuid AND e.stage = $2::text\n     )\n  RETURNING *\n)\nSELECT ins.*, 'insert_job_event'::text AS _snapshot_result_kind FROM ins\nUNION ALL\nSELECT e.*, 'insert_job_event'::text AS _snapshot_result_kind\nFROM job_events e\nWHERE COALESCE($6::boolean, false)\n  AND e.job_id = $1::uuid\n  AND e.stage = $2::text\n  AND NOT EXISTS (SELECT 1 FROM ins)\nORDER BY created_at DESC, id DESC\nLIMIT 1"
+      },
+      "position": [
+        880,
+        1776
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "927900e1-9df3-416e-9a52-7d4daca833dd",
+      "name": "PG list_jobs_by_snapshot",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.ready_for_stage ?? null, $json.filter_status ?? null, $json.extract_status ?? null, $json.assess_status ?? null, $json.apply_status ?? null, $json.source ?? null, $json.limit ?? 100] }}"
+        },
+        "query": "WITH params AS (\n  SELECT\n    NULLIF(NULLIF($1::text, ''), 'null') AS ready_for_stage,\n    NULLIF(NULLIF($2::text, ''), 'null') AS filter_status,\n    NULLIF(NULLIF($3::text, ''), 'null') AS extract_status,\n    NULLIF(NULLIF($4::text, ''), 'null') AS assess_status,\n    NULLIF(NULLIF($5::text, ''), 'null') AS apply_status,\n    NULLIF(NULLIF($6::text, ''), 'null') AS source,\n    COALESCE(NULLIF(NULLIF($7::text, ''), 'null')::int, 100) AS lim\n)\nSELECT\n  j.id,\n  j.raw_url,\n  j.source,\n  j.source_id,\n  j.title,\n  j.company,\n  j.description,\n  j.raw_payload,\n  j.created_at,\n  s.filter_status,\n  s.extract_status,\n  s.assess_status,\n  s.apply_status\nFROM jobs j\nCROSS JOIN params p\nLEFT JOIN job_current_state s ON s.job_id = j.id\nWHERE\n  CASE\n    WHEN p.ready_for_stage = 'filter' THEN COALESCE(s.filter_status, 'pending') = 'pending'\n    WHEN p.ready_for_stage = 'extract' THEN s.filter_status = 'passed' AND s.extract_status IS NULL\n    WHEN p.ready_for_stage = 'assess' THEN s.extract_status = 'extracted' AND s.assess_status IS NULL\n    WHEN p.ready_for_stage = 'apply' THEN s.assess_status IN ('scored', 'shortlisted') AND s.apply_status IS NULL\n    ELSE (\n      (p.filter_status IS NULL OR COALESCE(s.filter_status, 'pending') = p.filter_status)\n      AND (p.extract_status IS NULL OR s.extract_status = p.extract_status)\n      AND (p.assess_status IS NULL OR s.assess_status = p.assess_status)\n      AND (p.apply_status IS NULL OR s.apply_status = p.apply_status)\n      AND (\n        p.filter_status IS NOT NULL OR p.extract_status IS NOT NULL OR p.assess_status IS NOT NULL OR p.apply_status IS NOT NULL\n        OR COALESCE(s.filter_status, 'pending') = 'pending'\n      )\n    )\n  END\n  AND (p.source IS NULL OR j.source = p.source)\nORDER BY j.created_at ASC\nLIMIT COALESCE(NULLIF(NULLIF($7::text, ''), 'null')::int, 100)"
+      },
+      "position": [
+        1104,
+        2416
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "e07765af-12f7-4127-8afe-3ba838c4d757",
+      "name": "PG update job snapshot",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.job_id ?? null, $json.id ?? null, $json._snapshot_result_kind ?? null] }}"
+        },
+        "query": "WITH latest AS (\n  SELECT DISTINCT ON (stage) stage, status\n  FROM job_events\n  WHERE job_id = $1::uuid\n  ORDER BY stage, created_at DESC, id DESC\n), projected AS (\n  INSERT INTO job_current_state (\n    job_id, filter_status, extract_status, assess_status, apply_status, updated_at\n  )\n  SELECT\n    $1::uuid,\n    max(status) FILTER (WHERE stage = 'filter'),\n    max(status) FILTER (WHERE stage = 'extract'),\n    max(status) FILTER (WHERE stage = 'assess'),\n    max(status) FILTER (WHERE stage = 'apply'),\n    now()\n  FROM latest\n  HAVING count(*) > 0\n  ON CONFLICT (job_id) DO UPDATE SET\n    filter_status = EXCLUDED.filter_status,\n    extract_status = EXCLUDED.extract_status,\n    assess_status = EXCLUDED.assess_status,\n    apply_status = EXCLUDED.apply_status,\n    updated_at = now()\n  RETURNING job_id, filter_status, extract_status, assess_status, apply_status\n)\nSELECT CASE\n  WHEN $3::text = 'ingest_job_link' THEN\n    to_jsonb(j) || jsonb_build_object(\n      'filter_status', p.filter_status, 'extract_status', p.extract_status,\n      'assess_status', p.assess_status, 'apply_status', p.apply_status)\n  WHEN $3::text = 'insert_job_event' THEN to_jsonb(e)\n  ELSE NULL\nEND AS result\nFROM projected p\nJOIN jobs j ON j.id = p.job_id\nLEFT JOIN job_events e ON e.id = $2::uuid"
+      },
+      "position": [
+        1120,
+        1760
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
+      "id": "34661847-7e0d-48f8-9400-1c813d3bb2fa",
+      "name": "PG upsert_job",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.source ?? null, $json.source_id ?? null, $json.raw_url ?? null, JSON.stringify($json.raw_payload ?? {}), $json.title ?? null, $json.company ?? null, $json.description ?? null] }}"
+        },
+        "query": "INSERT INTO jobs (raw_url, source, source_id, title, company, description, raw_payload)\nVALUES (\n  $3::text,\n  $1::text,\n  $2::text,\n  $5::text,\n  $6::text,\n  $7::text,\n  COALESCE($4::jsonb, '{}'::jsonb)\n)\nON CONFLICT (source, raw_url) DO UPDATE SET\n  source_id = COALESCE(EXCLUDED.source_id, jobs.source_id),\n  raw_payload = jobs.raw_payload || EXCLUDED.raw_payload,\n  title = COALESCE(EXCLUDED.title, jobs.title),\n  company = COALESCE(EXCLUDED.company, jobs.company)\nRETURNING id AS job_id"
+      },
+      "position": [
+        432,
+        1888
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "id": "12861dfa-25bc-453d-a0b7-cf4e332e9ad9",
+      "name": "Prepare commit event",
+      "parameters": {
+        "jsCode": "const base = $('Unpack operation + payload').item.json;\nconst ev = base.event && typeof base.event === 'object' ? base.event : {};\nconst jobId = $input.item.json.job_id ?? base.job_id;\nreturn [{\n  json: {\n    job_id: jobId,\n    stage: ev.stage ?? base.stage,\n    event_type: ev.event_type ?? base.event_type ?? 'status_change',\n    status: ev.status ?? base.status,\n    payload: ev.payload ?? base.payload ?? {},\n    only_if_missing_stage: Boolean(ev.only_if_missing_stage ?? base.only_if_missing_stage ?? false),\n  }\n}];\n"
+      },
+      "position": [
+        688,
+        1792
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "98d5ebce-096f-4db7-8876-43796a786d05",
+      "name": "Prepare commit patch",
+      "parameters": {
+        "jsCode": "const item = $input.item.json;\nconst jp = item.job_patch && typeof item.job_patch === 'object' ? item.job_patch : {};\nreturn [{\n  json: {\n    id: item.job_id,\n    title: jp.title ?? null,\n    company: jp.company ?? null,\n    description: jp.description ?? null,\n    raw_payload_patch: jp.raw_payload_patch ?? {},\n  }\n}];\n"
+      },
+      "position": [
+        240,
+        1696
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "0ca136c2-d1d5-4ab1-a6be-3dd0d41b2a3c",
+      "name": "Prepare commit upsert",
+      "parameters": {
+        "jsCode": "const item = $input.item.json;\nconst ju = item.job_upsert && typeof item.job_upsert === 'object' ? item.job_upsert : {};\nreturn [{\n  json: {\n    source: ju.source,\n    source_id: ju.source_id ?? null,\n    raw_url: ju.raw_url,\n    title: ju.title ?? null,\n    company: ju.company ?? null,\n    description: ju.description ?? null,\n    raw_payload: ju.raw_payload ?? {},\n  }\n}];\n"
+      },
+      "position": [
+        240,
+        1888
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "b4ad466b-3ee6-440d-9e22-f8f4347d4038",
+      "name": "Repair: expand stale jobs",
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map((i) => i.json).filter((r) => r?.job_id);\nif (rows.length === 0) return [];\nreturn rows.map((row) => ({ json: { job_id: row.job_id, _snapshot_result_kind: 'repair' } }));\n"
+      },
+      "position": [
+        -80,
+        1424
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "4592b3b0-5ace-4f92-a5f5-cf21895f3de5",
+      "name": "Repair: prepare stale list",
+      "parameters": {
+        "jsCode": "return [{ json: { limit: 200 } }];"
+      },
+      "position": [
+        -528,
+        1520
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "83016a2d-d8f6-4e04-bfb7-7566729c31d7",
+      "name": "Restore write result shape",
+      "parameters": {
+        "jsCode": "return $input.all()\n  .map((item, idx) => ({ item, idx }))\n  .filter(({ item }) => item.json.result != null)\n  .map(({ item, idx }) => ({\n    json: item.json.result,\n    pairedItem: item.pairedItem ?? { item: idx },\n  }));"
+      },
+      "position": [
+        1328,
+        2144
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "fb97f244-d0bb-4962-8a9d-221e09e87c79",
+      "name": "Route job write",
+      "parameters": {
+        "options": {
+          "fallbackOutput": "extra"
+        },
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "jw-upsert",
+                    "leftValue": "={{ Boolean($json.job_upsert && typeof $json.job_upsert === 'object' && Object.keys($json.job_upsert).length > 0) }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": true
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "job_upsert",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "jw-patch",
+                    "leftValue": "={{ Boolean($json.job_patch && typeof $json.job_patch === 'object' && Object.keys($json.job_patch).length > 0) }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": true
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "job_patch",
+              "renameOutput": true
+            }
+          ]
+        }
+      },
+      "position": [
+        -16,
+        1936
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
+    },
+    {
+      "id": "6906031f-8a30-4442-b6f1-a258ac08238b",
+      "name": "Route operation",
+      "parameters": {
+        "options": {
+          "fallbackOutput": "extra"
+        },
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "r-commit-stage",
+                    "leftValue": "={{ $json.operation }}",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "commit_stage"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "commit_stage",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "r-list-snapshot",
+                    "leftValue": "={{ $json.operation }}",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "list_jobs_by_snapshot"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "list_jobs_by_snapshot",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "r-get-job",
+                    "leftValue": "={{ $json.operation }}",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "get_job"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "get_job",
+              "renameOutput": true
+            }
+          ]
+        }
+      },
+      "position": [
+        -288,
+        2096
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
+    },
+    {
+      "id": "71ccb8c9-1193-4aa0-b7da-bead5c06c6f0",
+      "name": "Scheduled snapshot repair",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "position": [
+        -752,
+        1520
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "8e5cd470-63a1-45a7-829f-c2f541253634",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## repo.postgres\n\nCentral Postgres API for the job pipeline. **Only** workflow with Postgres nodes.\n\nWrite ops append `job_events`, then recalculate `job_current_state` from event history using the latest `(created_at, id)` event per stage. Scheduled repair uses the same application-owned SQL every 5 minutes. No database projection functions or triggers.",
+        "height": 220,
+        "width": 420
+      },
+      "position": [
+        -720,
+        944
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "b5516281-54d2-43ff-8ef7-48ef20abf14c",
+      "name": "Unknown operation",
+      "parameters": {
+        "jsCode": "const op = $json.operation ?? '(missing)';\nreturn [{ json: { ok: false, error: `unknown_operation: ${op}` } }];\n"
+      },
+      "position": [
+        -16,
+        2560
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "e0601bd6-8ce9-4903-b5b4-cf185e5c0875",
+      "name": "Unpack operation + payload",
+      "parameters": {
+        "jsCode": "const { operation, payload } = $input.item.json;\nconst p = payload && typeof payload === 'object' ? payload : {};\nreturn { json: { operation: String(operation ?? ''), _passthrough: p.passthrough ?? null, ...p } };",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        -512,
+        2128
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "ba2bbc4b-8e59-4cf4-9e75-9017f459b105",
+      "name": "When Executed by Another Workflow",
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "operation"
+            },
+            {
+              "name": "payload",
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "position": [
+        -736,
+        2128
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

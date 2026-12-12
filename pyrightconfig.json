@@ -5,7 +5,7 @@
     {
       "root": "toolkit",
       "pythonVersion": "3.11",
-      "extraPaths": ["toolkit"]
+      "extraPaths": ["toolkit/src"]
     }
   ]
 }

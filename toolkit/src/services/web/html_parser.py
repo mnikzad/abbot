@@ -15,7 +15,7 @@ def visible_text(node: Any) -> str:
 
 def clean_text(soup: BeautifulSoup) -> str:
     """Extract readable page text, preferring <main> when substantial."""
-    for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
+    for tag in soup(["script", "style", "noscript", "header", "footer", "nav", "aside"]):
         tag.decompose()
 
     main = soup.find("main")

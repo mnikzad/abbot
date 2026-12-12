@@ -8,7 +8,18 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
+from services.browser.base import InteractivePage
 from services.web.html_parser import clean_text, meta_content, visible_text
+
+EXPAND_DESCRIPTION_RE = re.compile(
+    r"\b(?:see|show|read|view)\s+more\b|(?:…|\.\.\.)\s*more\b",
+    re.IGNORECASE,
+)
+
+
+async def expand_collapsed_description(page: InteractivePage) -> None:
+    """Click an inline description-expand trigger ('See more' / 'Show more') if visible."""
+    await page.click_matching(EXPAND_DESCRIPTION_RE)
 
 _EXPIRED_PATTERNS = re.compile(
     r"(no\s+longer\s+accepting\s+applications|this\s+job\s+(?:has\s+)?expired|"
@@ -68,16 +79,45 @@ def _extract_json_ld_job(soup: BeautifulSoup) -> dict[str, Any] | None:
 
 
 def _extract_apply_url(soup: BeautifulSoup, base_url: str) -> str | None:
-    for anchor in soup.find_all("a", href=True):
+    root = soup.find("main") or soup
+    for anchor in root.find_all("a", href=True):
+        if anchor.find_parent(["header", "nav", "footer", "aside"]) is not None:
+            continue
         href = str(anchor["href"]).strip()
-        if not href or href.startswith("#") or href.startswith("javascript:"):
+        href_lower = href.lower()
+        if (
+            not href
+            or href.startswith("#")
+            or href.startswith("javascript:")
+            or "/jobs/search-results" in href_lower
+            or "similar_jobs" in href_lower
+        ):
             continue
         label = anchor.get_text(" ", strip=True).lower()
         classes = " ".join(anchor.get("class") or []).lower()
-        if "apply" in label or "apply" in classes or "apply" in href.lower():
+        if "apply" in label or "apply" in classes or "apply" in href_lower:
             resolved = urljoin(base_url, href)
             if resolved != base_url:
                 return resolved
+    return None
+
+
+def _parse_pipe_title(title_tag: str) -> tuple[str | None, str | None]:
+    parts = [part.strip() for part in title_tag.split("|") if part.strip()]
+    if len(parts) == 3 and parts[2].casefold() == "linkedin":
+        return parts[0], parts[1]
+    return None, None
+
+
+def _extract_company_link(soup: BeautifulSoup) -> str | None:
+    root = soup.find("main") or soup
+    for anchor in root.find_all("a", href=True):
+        if anchor.find_parent(["header", "nav", "footer", "aside"]) is not None:
+            continue
+        if "/company/" in str(anchor["href"]).lower():
+            name = anchor.get_text(" ", strip=True)
+            if name:
+                return name
     return None
 
 
@@ -104,18 +144,22 @@ def extract_hints(soup: BeautifulSoup, base_url: str) -> ExtractedHints:
         if isinstance(job_ld.get("url"), str) and job_ld["url"].strip():
             hints.apply_url = urljoin(base_url, job_ld["url"].strip())
 
+    title_tag = soup.title.get_text(" ", strip=True) if soup.title else ""
+    parsed_title, parsed_company = _parse_pipe_title(title_tag)
+
     if not hints.title:
         h1 = soup.find("h1")
         h1_text = h1.get_text(" ", strip=True) if h1 else ""
         og_title = meta_content(soup, property_name="og:title")
-        title_tag = soup.title.get_text(" ", strip=True) if soup.title else ""
-        hints.title = h1_text or og_title or title_tag or None
+        hints.title = h1_text or og_title or parsed_title or title_tag or None
 
     if not hints.company:
         hints.company = (
             meta_content(soup, name="company")
             or meta_content(soup, property_name="og:site_name")
             or meta_content(soup, name="author")
+            or parsed_company
+            or _extract_company_link(soup)
         )
 
     if not hints.apply_url:
@@ -128,7 +172,10 @@ def parse_job_html(html: str, url: str) -> tuple[str, ExtractedHints]:
     """Parse HTML into cleaned visible text and job-posting hints."""
     soup = BeautifulSoup(html, "html.parser")
     hints = extract_hints(soup, url)
-    text = clean_text(soup)
+    cleaned_main = clean_text(soup)
+    primary = soup.find("section", attrs={"aria-label": "Primary content"})
+    primary_text = visible_text(primary) if primary is not None else ""
+    text = primary_text if len(primary_text) >= 200 else cleaned_main
     if hints.json_ld_description and len(hints.json_ld_description) > len(text):
         text = hints.json_ld_description
     return text, hints

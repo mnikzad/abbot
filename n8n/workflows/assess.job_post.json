@@ -1,0 +1,410 @@
+{
+  "active": true,
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "DebugHelper",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Finish assessment": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Collect assess batch",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Has assess jobs?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Score job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load assess queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Unpack assess queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save assessment": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Finish assessment",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Schedule assess queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load assess queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Score job": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save assessment",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Unpack assess queue": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Has assess jobs?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Score job",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "When clicking \u2018Execute workflow\u2019": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load assess queue",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "tP5o3qR6sU7vW8xZ",
+  "isArchived": false,
+  "name": "assess.job_post",
+  "nodes": [
+    {
+      "id": "02dc204f-b485-4457-8fb9-cd5e70219758",
+      "name": "Collect assess batch",
+      "parameters": {
+        "jsCode": "return [{ json: { stage: 'assess', processed: $input.all().length } }];"
+      },
+      "position": [
+        512,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "9aca8575-6667-4c33-9b88-f8fbba30f1ae",
+      "name": "DebugHelper",
+      "parameters": {},
+      "position": [
+        -928,
+        704
+      ],
+      "type": "n8n-nodes-base.debugHelper",
+      "typeVersion": 1
+    },
+    {
+      "id": "103f122e-ff00-4fd2-8797-a9370b02ae1f",
+      "name": "Error Trigger",
+      "parameters": {},
+      "position": [
+        -1120,
+        704
+      ],
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1
+    },
+    {
+      "id": "beb0f917-c770-4dcb-8df2-8c80ff40eaf8",
+      "name": "Finish assessment",
+      "parameters": {
+        "jsCode": "\nconst res = $input.item.json;\nconst pipeline = res.passthrough ?? {};\nif (!res.ok) {\n  return [{ json: { ...pipeline, pipeline_stage: 'assess.job_post', ok: false, error: res.error ?? 'commit_stage_failed' } }];\n}\nreturn [{ json: { ...pipeline, pipeline_stage: 'assess.job_post', ok: true, assessment: res.data } }];\n"
+      },
+      "position": [
+        288,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "d518e30f-3d31-4ad4-a46e-608e452545e8",
+      "name": "Has assess jobs?",
+      "parameters": {
+        "options": {
+          "fallbackOutput": "extra"
+        },
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "has-assess",
+                    "leftValue": "={{ $json.empty !== true }}",
+                    "operator": {
+                      "operation": "true",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": true
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "has_jobs",
+              "renameOutput": true
+            }
+          ]
+        }
+      },
+      "position": [
+        -400,
+        224
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
+    },
+    {
+      "id": "b9490a6e-69ee-462f-8362-484c9b10393f",
+      "name": "Load assess queue",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "list_jobs_by_snapshot",
+            "payload": "={{ { ready_for_stage: 'assess', limit: 100 } }}"
+          }
+        }
+      },
+      "position": [
+        -848,
+        224
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "6410b993-155c-4be9-a26e-e6998b45031f",
+      "name": "Save assessment",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        64,
+        224
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "afefc50a-e4c9-4500-a47b-fd1cc632ea62",
+      "name": "Schedule assess queue",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "position": [
+        -1088,
+        128
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "bce1d8f1-c958-4ebe-8b8a-cf4cf087bbeb",
+      "name": "Score job",
+      "parameters": {
+        "jsCode": "\nconst row = $input.item.json;\nconst job = row.job_ad ?? row.job ?? {};\nconst meta = row.source_metadata ?? {};\nconst text = [job.title, job.company, job.location, job.description]\n  .concat(Object.values(meta))\n  .filter(Boolean)\n  .join(' ')\n  .toLowerCase();\n\nconst hardReject = /\\.net\\b|c#|csharp|ruby on rails/.test(text);\nconst stack_fit = hardReject ? 10 : /typescript|node|backend|java\\b|golang|go\\b/.test(text) ? 75 : 45;\nconst eligibility = /sponsorship|relocate|visa|eu\\b|europe|luxembourg|remote/.test(text) ? 70 : null;\nconst dims = { stack_fit, eligibility };\nconst known = Object.values(dims).filter((v) => v != null);\nconst score = known.length ? Math.round((known.reduce((a, b) => a + b, 0) / known.length) * 100) / 100 : null;\nconst details = {\n  version: 'heuristic_v1',\n  dimensions: dims,\n  provisional: true,\n  fact_source: 'email',\n  narrative: hardReject\n    ? 'Hard-reject stack signal in email metadata.'\n    : 'Provisional score from email-sourced metadata only.',\n  open_questions: row.filter?.needs_page ? ['Full job page not fetched yet.'] : [],\n};\n\nconst status = score != null && score >= 70 ? 'shortlisted' : 'scored';\nreturn [\n  {\n    json: {\n      operation: 'commit_stage',\n      payload: {\n        job_id: row.job_id ?? row.job_ad_id ?? row.ingested_link_id,\n        event: {\n          stage: 'assess',\n          event_type: 'status_change',\n          status,\n          payload: { score, rank: null, details },\n        },\n        passthrough: row,\n      },\n    },\n  },\n];\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        -160,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "781b7e0c-4c06-4ec8-863e-750c5d27f4e4",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## assess.job_post (Queue Worker)\n\nIndependent scheduled worker (`extract_status = extracted AND assess_status IS NULL`).\n- Loads batch via `repo.postgres` (`list_jobs_by_snapshot`, `ready_for_stage: 'assess'`)\n- Scores job and appends `assess` event via `repo.postgres` `commit_stage`.",
+        "height": 200,
+        "width": 560
+      },
+      "position": [
+        -1088,
+        -160
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "e8b4a89d-3619-4663-aacc-656dd59c5f39",
+      "name": "Unpack assess queue",
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { empty: true, stage: 'assess', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'assess',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'assess', ok: true } }];\n}\nreturn out;\n"
+      },
+      "position": [
+        -624,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "e7915639-4eec-4bcc-9532-3aa17c2f16ac",
+      "name": "When Executed by Another Workflow",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "position": [
+        -416,
+        432
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "813891b8-880f-4c26-a8c5-98b89e1f51fe",
+      "name": "When clicking \u2018Execute workflow\u2019",
+      "parameters": {},
+      "position": [
+        -1088,
+        304
+      ],
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

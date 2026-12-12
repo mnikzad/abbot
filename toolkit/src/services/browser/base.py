@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import re
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -8,8 +10,20 @@ from services.web.base import PageContent
 
 
 @runtime_checkable
+class InteractivePage(Protocol):
+    """Minimal page-interaction interface exposed to on_ready callbacks."""
+
+    async def click_matching(self, pattern: re.Pattern[str]) -> bool:
+        """Click the first visible button or link matching pattern."""
+        ...
+
+
+OnReadyHook = Callable[[InteractivePage], Awaitable[None]]
+
+
+@runtime_checkable
 class BrowserEngine(Protocol):
-    """Protocol for interactive/rendered browser engines (Tier 2 & Phase 2)."""
+    """Protocol for pure rendered-browser engines."""
 
     name: str
 
@@ -23,6 +37,7 @@ class BrowserEngine(Protocol):
         *,
         wait_for_selector: str | None = None,
         min_chars: int = 250,
+        on_ready: OnReadyHook | None = None,
     ) -> PageContent:
         """Open URL in a rendered browser and return extracted PageContent."""
         ...
@@ -41,4 +56,4 @@ def get_profile_lock(profile_dir: Path) -> asyncio.Lock:
     return lock
 
 
-__all__ = ["BrowserEngine", "get_profile_lock"]
+__all__ = ["BrowserEngine", "InteractivePage", "OnReadyHook", "get_profile_lock"]
