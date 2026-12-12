@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+
+(
+  cd "$repo_root/toolkit"
+  uv run ruff check src tests scripts
+  uv run pytest
+)
+
+if command -v shellcheck >/dev/null 2>&1; then
+  shellcheck "$repo_root"/scripts/*.sh "$repo_root"/toolkit/scripts/*.sh "$repo_root"/toolkit/scripts/drivers/*.sh "$repo_root"/.githooks/pre-commit
+fi
+
+if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${N8N_CONTAINER:-abbot-n8n-1}"; then
+  "$repo_root/scripts/export-n8n-workflows.sh" --check
+fi
