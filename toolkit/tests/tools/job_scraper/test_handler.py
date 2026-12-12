@@ -19,9 +19,14 @@ class _FakeFetcher:
 
 
 class _FakeBrowser:
-    name = "agent_browser"
-
-    def __init__(self, response: PageContent | None = None, exc: Exception | None = None):
+    def __init__(
+        self,
+        response: PageContent | None = None,
+        exc: Exception | None = None,
+        *,
+        name: str = "playwright",
+    ):
+        self.name = name
         self.response = response
         self.exc = exc
         self.called = False
@@ -29,7 +34,9 @@ class _FakeBrowser:
     def is_available(self) -> bool:
         return True
 
-    async def fetch_page(self, url: str, *, wait_for_selector=None, min_chars=250) -> PageContent:
+    async def fetch_page(
+        self, url: str, *, wait_for_selector=None, min_chars=250, on_ready=None
+    ) -> PageContent:
         self.called = True
         if self.exc:
             raise self.exc
@@ -87,11 +94,11 @@ async def test_spa_shell_escalates_to_tier2():
     res = await scrape_job_post(
         ScrapeRequest(job_id="j2", url="https://example.com/spa"),
         http_fetcher=fetcher,
-        browser_engine=browser,
+        playwright_engine=browser,
     )
     assert res.status == ScrapeStatus.EXTRACTED
     assert res.job is not None
-    assert res.job.raw_payload_patch.retrieval.tier == "agent_browser"
+    assert res.job.raw_payload_patch.retrieval.tier == "playwright"
     assert browser.called is True
 
 
@@ -140,7 +147,8 @@ async def test_backend_agent_browser_skips_tier1():
             final_url="https://example.com/job",
             status_code=200,
             text=rendered_text,
-        )
+        ),
+        name="agent_browser",
     )
 
     res = await scrape_job_post(
@@ -178,7 +186,7 @@ async def test_never_downgrade_on_auto_escalation_with_short_usable_tier1():
     res = await scrape_job_post(
         ScrapeRequest(job_id="j5b", url="https://example.com/job"),
         http_fetcher=fetcher,
-        browser_engine=browser,
+        playwright_engine=browser,
     )
     assert res.status == ScrapeStatus.EXTRACTED
     assert res.job is not None
@@ -201,7 +209,7 @@ async def test_needs_human_and_404_unavailable():
     r_auth = await scrape_job_post(
         ScrapeRequest(job_id="j6", url="https://linkedin.com/jobs/view/1"),
         http_fetcher=fetcher_auth,
-        browser_engine=browser_unavailable,
+        playwright_engine=browser_unavailable,
     )
     assert r_auth.status == ScrapeStatus.NEEDS_HUMAN
     assert r_auth.reason == "login_required"
@@ -218,7 +226,41 @@ async def test_needs_human_and_404_unavailable():
     r_404 = await scrape_job_post(
         ScrapeRequest(job_id="j7", url="https://example.com/gone"),
         http_fetcher=fetcher_404,
-        browser_engine=browser_unavailable,
+        playwright_engine=browser_unavailable,
     )
     assert r_404.status == ScrapeStatus.UNAVAILABLE
     assert r_404.reason == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_backend_playwright_skips_tier1():
+    fetcher = _FakeFetcher(
+        PageContent(
+            url="https://example.com/job",
+            final_url="https://example.com/job",
+            status_code=200,
+            html="<html><body>Should not be called</body></html>",
+        )
+    )
+    rendered_text = "Detailed Playwright job description with requirements and benefits. " * 10
+    pw_browser = _FakeBrowser(
+        PageContent(
+            url="https://example.com/job",
+            final_url="https://example.com/job",
+            status_code=200,
+            text=rendered_text,
+        )
+    )
+    pw_browser.name = "playwright"
+
+    res = await scrape_job_post(
+        ScrapeRequest(job_id="j8", url="https://example.com/job", backend="playwright"),
+        http_fetcher=fetcher,
+        playwright_engine=pw_browser,
+    )
+    assert res.status == ScrapeStatus.EXTRACTED
+    assert res.job is not None
+    assert res.job.raw_payload_patch.retrieval.tier == "playwright"
+    assert res.job.raw_payload_patch.retrieval.backend == "playwright"
+    assert fetcher.called is False
+    assert pw_browser.called is True

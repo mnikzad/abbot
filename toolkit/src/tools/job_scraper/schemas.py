@@ -26,7 +26,7 @@ class ScrapeRequest(BaseModel):
 class RetrievalMetadata(BaseModel):
     """Provenance metadata for how the job page was retrieved."""
 
-    tier: Literal["http", "agent_browser"]
+    tier: Literal["http", "agent_browser", "playwright"]
     backend: str
     retrieved_at: datetime
     warnings: list[str] = Field(default_factory=list)
