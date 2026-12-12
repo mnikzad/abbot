@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -39,9 +40,18 @@ def test_find_matching_ref_supports_dict_and_text_snapshots():
     )
 
 
-def test_build_base_flags_profile_vs_cdp(tmp_path):
+def test_build_base_flags_profile_vs_cdp(monkeypatch, tmp_path):
+    monkeypatch.setattr(Path, "exists", lambda self: False)
     profile_svc = AgentBrowserService(profile_dir=tmp_path / "prof", cdp_url="")
     assert profile_svc._build_base_flags() == ["--profile", str(tmp_path / "prof")]
+
+    monkeypatch.setattr(Path, "exists", lambda self: str(self) == "/usr/bin/chromium")
+    assert profile_svc._build_base_flags() == [
+        "--profile",
+        str(tmp_path / "prof"),
+        "--executable-path",
+        "/usr/bin/chromium",
+    ]
 
     cdp_svc = AgentBrowserService(
         profile_dir=tmp_path / "prof", cdp_url="http://host.docker.internal:9222"
