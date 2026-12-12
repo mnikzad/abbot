@@ -18,10 +18,16 @@ See [.agents/database-migrations.md](.agents/database-migrations.md).
 
 ### n8n workflows
 
-Do not rely on JSON under `.agents/n8n/workflows/` — it is not authoritative. Use the running instance (`abbot-n8n-1`), n8n MCP, or a fresh `export:workflow`. Full rules: [.agents/n8n-workflows.md](.agents/n8n-workflows.md).
+Edit live workflows via `n8n-mcp` (`.agents/plugins/n8n-mcp/`), then snapshot to `n8n/workflows/` with `./scripts/export-n8n-workflows.sh` before committing. Full rules: [.agents/n8n-workflows.md](.agents/n8n-workflows.md).
+
+### Local stack & checks
+
+For Compose endpoints, Postgres `jobs` DB access, and `toolkit/` lint/test commands, see [.agents/local-dev.md](.agents/local-dev.md).
 
 ### Coding standards
 
 For `toolkit/` Python services, see [toolkit/CODING_STANDARDS.md](toolkit/CODING_STANDARDS.md).
 
-write the temporary codes and instructions built for on-off jobs in the .scratch directory.
+### Scratch files
+
+Put one-off scripts, workflow exports, and debug captures in `.scratch/`; prune stale exports after merging.
