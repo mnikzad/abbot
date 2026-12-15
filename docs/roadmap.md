@@ -1,7 +1,7 @@
 # Product & Architecture Roadmap
 
 > Living planning note capturing Abbot's milestone sequence, post-v0 feature paths, and architectural principles for keeping the orchestrator swappable.
-> Last updated: 2026-12-12
+> Last updated: 2026-12-15
 
 ---
 
@@ -12,9 +12,9 @@ The core intake-to-extraction spine is operational:
 - **Intake & Filtering:** Gmail alert ingestion (`intake.gmail_alerts`), generic link intake ([`intake.links.json`](../n8n/workflows/intake.links.json)), deduplication (`filter.deduplicate`), and pre-filtering ([`filter.job_post.json`](../n8n/workflows/filter.job_post.json)).
 - **Extraction:** Closed-loop Playwright scraping via `abbot-toolkit` (`POST /tools/scraper/scrape` with serial concurrency) orchestrated by `extract.job_post`.
 - **Persistence:** Append-only event log (`job_events`) and projected board state (`job_current_state`) over canonical `jobs` rows in Postgres ([event model](./db/event-model.md)).
-- **Stubs / Skeletons:**
-  - [`assess.job_post.json`](../n8n/workflows/assess.job_post.json) currently runs a `heuristic_v1` regex stub over email-sourced metadata.
-  - [`apply.job_post.json`](../n8n/workflows/apply.job_post.json) defines the intended HITL prefill skeleton (`extract.form` → approval → prefill → human submit → record).
+- **Assessment & Skeletons:**
+  - [`assess.job_post.json`](../n8n/workflows/assess.job_post.json) implements n8n-native multi-step assessment against versioned `assessment_profiles` (`db/migrations/005_assessment_profiles.sql`), separating evaluation scoring from triage tier classification (`shortlisted` | `maybe` | `skipped` | `incomplete`). (Pending Gemini credential linking in n8n UI and live calibration.)
+  - [`apply.job_post.json`](../n8n/workflows/apply.job_post.json) defines the intended HITL prefill skeleton (`extract.form` → approval → prefill → human submit → record), reading `assess_status = shortlisted`.
 
 ---
 
@@ -29,7 +29,7 @@ The core intake-to-extraction spine is operational:
 2. **Two-Stage Job Assessment**
    - **Deterministic gate:** Filter obvious hard-rejects before LLM evaluation to save cost and noise.
    - **Structured LLM evaluation** over Playwright-extracted job descriptions: produce dimension scores, overall score/tier (`shortlist` / `maybe` / `skip`), 3–5 concise **highlights**, **red flags / gaps**, and **`open_questions`** (unknowns not stated in the posting).
-   - Align stage status vocabulary across workflows (e.g., reconciling `shortlisted`/`scored` in `assess.job_post` with `fit` expected by `apply.job_post`).
+   - Align stage status vocabulary (`shortlisted` / `maybe` / `skipped` / `incomplete` in `assess.job_post`, consumed as `shortlisted` by `apply.job_post`).
 3. **Shortlist Delivery Surface**
    - Add a lightweight output channel (e.g., daily email digest, Telegram/Slack summary, or generated Markdown/HTML report) with clickable links, scores, highlights, and gaps so results are actionable outside Postgres/n8n.
 4. **Calibration Pass**
@@ -75,13 +75,12 @@ To avoid locking product features (UI, agentic control, assessment logic) to n8n
 2. **Never Let an Agent Mutate Workflow Graphs Directly**
    - The conversational agent should read/write declarative config and trigger typed actions via `toolkit` APIs (or shared domain services), rather than editing n8n workflow definitions directly.
    - That makes **both** a visual UI and a conversational agent thin clients over the same config/query contract.
-3. **Keep Capabilities Behind `toolkit` ([`toolkit/README.md`](../toolkit/README.md))**
-   - Browser automation, scraping, structured assessment helpers, and future form extraction/prefill stay behind orchestrator-agnostic HTTP/MCP tool boundaries so n8n, LangGraph, or Temporal act strictly as swappable workflow adapters.
+3. **Reserve `toolkit` for Non-Workflow Capabilities ([`toolkit/README.md`](../toolkit/README.md), [ADR-0003](./adr/0003-n8n-native-assessment-workflow.md))**
+   - Browser automation, scraping, and future form extraction/prefill stay behind orchestrator-agnostic HTTP/MCP tool boundaries, while multi-step assessment orchestration lives in the workflow engine (`n8n` for v0) over shared Postgres `assessment_profiles` and `job_events` contracts.
 
 ---
 
 ## Open Decisions
 
-- **v0 LLM execution boundary:** Whether `assess.job_post` calls the LLM from an n8n node or delegates to a typed endpoint in `toolkit` (the latter simplifies later LangGraph/Temporal reuse).
-- **v0 shortlist channel:** Email digest vs. Telegram/Slack vs. local report.
+- **v0 shortlist channel & job highlights:** Email digest vs. Telegram/Slack vs. local report, plus job summary/highlights alongside assessment highlights.
 - **Orchestrator & repo layout:** Whether future LangGraph / Temporal implementations live alongside `n8n/` in a monorepo (sharing `db/` and `toolkit/`) or in separate repositories consuming `toolkit` + Postgres contracts.
