@@ -5,7 +5,11 @@ import types
 
 import pytest
 
-from services.browser.playwright_browser import PlaywrightBrowserService, _abort_heavy_assets
+from services.browser.playwright_browser import (
+    PlaywrightBrowserService,
+    _abort_heavy_assets,
+    is_playwright_installed,
+)
 from services.web.base import EngineExecutionError, EngineUnavailableError
 
 
@@ -215,3 +219,11 @@ async def test_playwright_navigation_error_closes_tab_and_keeps_context(monkeypa
     assert len(contexts) == 1
 
     await svc.close()
+
+
+def test_is_playwright_installed_handles_missing_parent_package(monkeypatch):
+    def fake_find_spec(_name: str):
+        raise ModuleNotFoundError("No module named 'playwright'")
+
+    monkeypatch.setattr("importlib.util.find_spec", fake_find_spec)
+    assert is_playwright_installed() is False
