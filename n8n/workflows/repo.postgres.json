@@ -37,6 +37,24 @@
         ]
       ]
     },
+    "PG get_active_assessment_profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format success",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Format error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
     "PG get_job": {
       "main": [
         [
@@ -244,6 +262,13 @@
         [
           {
             "index": 0,
+            "node": "PG get_active_assessment_profile",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
             "node": "Unknown operation",
             "type": "main"
           }
@@ -372,6 +397,29 @@
           "name": "Jobs DB"
         }
       },
+      "id": "48cd2827-d143-45c3-8a45-8856c067c0b6",
+      "name": "PG get_active_assessment_profile",
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "SELECT\n  id,\n  name,\n  is_active,\n  version,\n  profile,\n  rules,\n  thresholds,\n  created_at,\n  updated_at\nFROM assessment_profiles\nWHERE is_active = true\nORDER BY updated_at DESC, created_at DESC\nLIMIT 1"
+      },
+      "position": [
+        1104,
+        2960
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "H20ZuZl3ynQ63dvp",
+          "name": "Jobs DB"
+        }
+      },
       "id": "a9dbb601-9749-4a51-ae20-392c0dfff293",
       "name": "PG get_job",
       "onError": "continueErrorOutput",
@@ -430,7 +478,7 @@
         "options": {
           "queryReplacement": "={{ [$json.ready_for_stage ?? null, $json.filter_status ?? null, $json.extract_status ?? null, $json.assess_status ?? null, $json.apply_status ?? null, $json.source ?? null, $json.limit ?? 100] }}"
         },
-        "query": "WITH params AS (\n  SELECT\n    NULLIF(NULLIF($1::text, ''), 'null') AS ready_for_stage,\n    NULLIF(NULLIF($2::text, ''), 'null') AS filter_status,\n    NULLIF(NULLIF($3::text, ''), 'null') AS extract_status,\n    NULLIF(NULLIF($4::text, ''), 'null') AS assess_status,\n    NULLIF(NULLIF($5::text, ''), 'null') AS apply_status,\n    NULLIF(NULLIF($6::text, ''), 'null') AS source,\n    COALESCE(NULLIF(NULLIF($7::text, ''), 'null')::int, 100) AS lim\n)\nSELECT\n  j.id,\n  j.raw_url,\n  j.source,\n  j.source_id,\n  j.title,\n  j.company,\n  j.description,\n  j.raw_payload,\n  j.created_at,\n  s.filter_status,\n  s.extract_status,\n  s.assess_status,\n  s.apply_status\nFROM jobs j\nCROSS JOIN params p\nLEFT JOIN job_current_state s ON s.job_id = j.id\nWHERE\n  CASE\n    WHEN p.ready_for_stage = 'filter' THEN COALESCE(s.filter_status, 'pending') = 'pending'\n    WHEN p.ready_for_stage = 'extract' THEN s.filter_status = 'passed' AND s.extract_status IS NULL\n    WHEN p.ready_for_stage = 'assess' THEN s.extract_status = 'extracted' AND s.assess_status IS NULL\n    WHEN p.ready_for_stage = 'apply' THEN s.assess_status IN ('scored', 'shortlisted') AND s.apply_status IS NULL\n    ELSE (\n      (p.filter_status IS NULL OR COALESCE(s.filter_status, 'pending') = p.filter_status)\n      AND (p.extract_status IS NULL OR s.extract_status = p.extract_status)\n      AND (p.assess_status IS NULL OR s.assess_status = p.assess_status)\n      AND (p.apply_status IS NULL OR s.apply_status = p.apply_status)\n      AND (\n        p.filter_status IS NOT NULL OR p.extract_status IS NOT NULL OR p.assess_status IS NOT NULL OR p.apply_status IS NOT NULL\n        OR COALESCE(s.filter_status, 'pending') = 'pending'\n      )\n    )\n  END\n  AND (p.source IS NULL OR j.source = p.source)\nORDER BY j.created_at ASC\nLIMIT COALESCE(NULLIF(NULLIF($7::text, ''), 'null')::int, 100)"
+        "query": "WITH params AS (\n  SELECT\n    NULLIF(NULLIF($1::text, ''), 'null') AS ready_for_stage,\n    NULLIF(NULLIF($2::text, ''), 'null') AS filter_status,\n    NULLIF(NULLIF($3::text, ''), 'null') AS extract_status,\n    NULLIF(NULLIF($4::text, ''), 'null') AS assess_status,\n    NULLIF(NULLIF($5::text, ''), 'null') AS apply_status,\n    NULLIF(NULLIF($6::text, ''), 'null') AS source,\n    COALESCE(NULLIF(NULLIF($7::text, ''), 'null')::int, 100) AS lim\n)\nSELECT\n  j.id,\n  j.raw_url,\n  j.source,\n  j.source_id,\n  j.title,\n  j.company,\n  j.description,\n  j.raw_payload,\n  j.created_at,\n  s.filter_status,\n  s.extract_status,\n  s.assess_status,\n  s.apply_status\nFROM jobs j\nCROSS JOIN params p\nLEFT JOIN job_current_state s ON s.job_id = j.id\nWHERE\n  CASE\n    WHEN p.ready_for_stage = 'filter' THEN COALESCE(s.filter_status, 'pending') = 'pending'\n    WHEN p.ready_for_stage = 'extract' THEN s.filter_status = 'passed' AND s.extract_status IS NULL\n    WHEN p.ready_for_stage = 'assess' THEN s.extract_status = 'extracted' AND s.assess_status IS NULL\n    WHEN p.ready_for_stage = 'apply' THEN s.assess_status = 'shortlisted' AND s.apply_status IS NULL\n    ELSE (\n      (p.filter_status IS NULL OR COALESCE(s.filter_status, 'pending') = p.filter_status)\n      AND (p.extract_status IS NULL OR s.extract_status = p.extract_status)\n      AND (p.assess_status IS NULL OR s.assess_status = p.assess_status)\n      AND (p.apply_status IS NULL OR s.apply_status = p.apply_status)\n      AND (\n        p.filter_status IS NOT NULL OR p.extract_status IS NOT NULL OR p.assess_status IS NOT NULL OR p.apply_status IS NOT NULL\n        OR COALESCE(s.filter_status, 'pending') = 'pending'\n      )\n    )\n  END\n  AND (p.source IS NULL OR j.source = p.source)\nORDER BY j.created_at ASC\nLIMIT COALESCE(NULLIF(NULLIF($7::text, ''), 'null')::int, 100)"
       },
       "position": [
         1104,
@@ -716,6 +764,31 @@
                 }
               },
               "outputKey": "get_job",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "r-get-active-assessment-profile",
+                    "leftValue": "={{ $json.operation }}",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "get_active_assessment_profile"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "outputKey": "get_active_assessment_profile",
               "renameOutput": true
             }
           ]

@@ -1,12 +1,114 @@
 {
-  "active": true,
+  "active": false,
   "connections": {
+    "Aggregate assessment score": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Classify triage tier",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Assessment succeeded?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit assessment",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Finish assessment error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Build assessment prompt": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Evaluate job with LLM",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Build deterministic skip decision": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Loop Over Items",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Classify triage tier": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Loop Over Items",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Deterministic knockout hit?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build deterministic skip decision",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Build assessment prompt",
+            "type": "main"
+          }
+        ]
+      ]
+    },
     "Error Trigger": {
       "main": [
         [
           {
             "index": 0,
             "node": "DebugHelper",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Evaluate deterministic knockouts": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Deterministic knockout hit?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Evaluate job with LLM": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Normalize LLM output",
             "type": "main"
           }
         ]
@@ -23,12 +125,70 @@
         ]
       ]
     },
+    "Finish assessment error": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Collect assess batch",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "index": 0,
+            "node": "Evaluate job with LLM",
+            "type": "ai_languageModel"
+          }
+        ]
+      ]
+    },
     "Has assess jobs?": {
       "main": [
         [
           {
             "index": 0,
-            "node": "Score job",
+            "node": "Prepare load profile",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Has usable job text?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Loop Over Items",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Prepare commit incomplete",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "LLM evaluation succeeded?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Aggregate assessment score",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Loop Over Items",
             "type": "main"
           }
         ]
@@ -40,6 +200,90 @@
           {
             "index": 0,
             "node": "Unpack assess queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load assessment profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare assessment items",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Assessment succeeded?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Evaluate deterministic knockouts",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Normalize LLM output": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "LLM evaluation succeeded?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare assessment items": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Has usable job text?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit assessment": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save assessment",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare commit incomplete": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save assessment",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare load profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load assessment profile",
             "type": "main"
           }
         ]
@@ -67,13 +311,13 @@
         ]
       ]
     },
-    "Score job": {
-      "main": [
+    "Structured Output Parser": {
+      "ai_outputParser": [
         [
           {
             "index": 0,
-            "node": "Save assessment",
-            "type": "main"
+            "node": "Evaluate job with LLM",
+            "type": "ai_outputParser"
           }
         ]
       ]
@@ -94,7 +338,7 @@
         [
           {
             "index": 0,
-            "node": "Score job",
+            "node": "Prepare load profile",
             "type": "main"
           }
         ]
@@ -118,14 +362,104 @@
   "name": "assess.job_post",
   "nodes": [
     {
+      "id": "4775946c-a5ff-43e2-81f1-0441da419465",
+      "name": "Aggregate assessment score",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst req = row.assess_request ?? {};\nconst job = req.job ?? {};\nconst rules = req.rules ?? {};\nconst llm = row.llm_output ?? {};\nconst minChars = 250;\n\nfunction dedupeLines(items, limit = 8) {\n  const seen = new Set();\n  const out = [];\n  for (const raw of items) {\n    const text = String(raw ?? '').trim();\n    if (!text) continue;\n    const key = text.toLowerCase();\n    if (seen.has(key)) continue;\n    seen.add(key);\n    out.push(text);\n    if (out.length >= limit) break;\n  }\n  return out;\n}\n\nconst enabledKnockouts = (Array.isArray(rules.knockout_rules) ? rules.knockout_rules : [])\n  .filter((r) => r && r.enabled !== false);\nconst enabledCriteria = (Array.isArray(rules.criteria) ? rules.criteria : [])\n  .filter((c) => c && c.enabled !== false);\n\nconst koById = new Map();\nfor (const ev of llm.knockout_evaluations ?? []) {\n  if (ev && ev.id !== undefined) koById.set(String(ev.id), ev);\n}\nconst critById = new Map();\nfor (const ev of llm.criteria_evaluations ?? []) {\n  if (ev && ev.id !== undefined) critById.set(String(ev.id), ev);\n}\n\nconst validKoVerdicts = new Set(['met', 'unmet', 'unknown']);\nconst validCritVerdicts = new Set(['met', 'partial', 'unmet', 'unknown']);\n\nconst knockoutResults = [];\nconst derivedRedFlags = [...(llm.red_flags ?? [])];\nconst derivedQuestions = [...(llm.open_questions ?? [])];\n\nfor (const rule of enabledKnockouts) {\n  const ev = koById.get(rule.id);\n  const verdict = ev && validKoVerdicts.has(ev.verdict) ? ev.verdict : 'unknown';\n  const evidence = ev ? String(ev.evidence ?? '').trim() || 'No evidence provided.' : 'Not evaluated in model output.';\n  const passed = verdict === 'met' ? true : verdict === 'unmet' ? false : null;\n\n  knockoutResults.push({\n    id: rule.id,\n    label: rule.label,\n    verdict,\n    passed,\n    evidence,\n    matched_deterministically: false,\n  });\n\n  const labelLower = String(rule.label ?? '').toLowerCase();\n  const idLower = String(rule.id ?? '').toLowerCase();\n  if (verdict === 'unmet' && !derivedRedFlags.some((rf) => String(rf).toLowerCase().includes(labelLower))) {\n    derivedRedFlags.push(`${rule.label}: ${evidence}`);\n  } else if (\n    verdict === 'unknown' &&\n    !derivedQuestions.some((q) => {\n      const ql = String(q).toLowerCase();\n      return ql.includes(labelLower) || ql.includes(idLower);\n    })\n  ) {\n    derivedQuestions.push(`Clarify ${rule.label}: not stated in posting.`);\n  }\n}\n\nconst criteriaResults = [];\nlet knownWeightedSum = 0;\nlet knownWeightTotal = 0;\nconst totalWeight = enabledCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);\n\nfor (const crit of enabledCriteria) {\n  const ev = critById.get(crit.id);\n  const weight = Number(crit.weight || 0);\n  const rawScore = ev && ev.score !== null && ev.score !== undefined && ev.score !== '' ? Number(ev.score) : NaN;\n\n  let cVerdict;\n  let cScore;\n  let cEvidence;\n  if (!ev || !validCritVerdicts.has(ev.verdict) || ev.verdict === 'unknown' || !Number.isFinite(rawScore)) {\n    cVerdict = 'unknown';\n    cScore = null;\n    cEvidence = (ev && String(ev.evidence ?? '').trim()) || 'Insufficient information in posting.';\n  } else {\n    cVerdict = ev.verdict;\n    cScore = Math.round(Math.max(0, Math.min(100, rawScore)) * 100) / 100;\n    cEvidence = String(ev.evidence ?? '').trim() || 'Evaluated from posting.';\n    knownWeightedSum += cScore * weight;\n    knownWeightTotal += weight;\n  }\n\n  criteriaResults.push({\n    id: crit.id,\n    label: crit.label,\n    weight,\n    verdict: cVerdict,\n    score: cScore,\n    evidence: cEvidence,\n  });\n\n  const labelLower = String(crit.label ?? '').toLowerCase();\n  const idLower = String(crit.id ?? '').toLowerCase();\n  if (\n    cVerdict === 'unknown' &&\n    !derivedQuestions.some((q) => {\n      const ql = String(q).toLowerCase();\n      return ql.includes(labelLower) || ql.includes(idLower);\n    })\n  ) {\n    derivedQuestions.push(`Clarify ${crit.label}: not stated in posting.`);\n  }\n}\n\nconst overallScore = knownWeightTotal > 0 ? Math.round((knownWeightedSum / knownWeightTotal) * 100) / 100 : null;\nconst knownWeightRatio = totalWeight > 0 ? knownWeightTotal / totalWeight : 0;\nconst hasUnknownKnockout = knockoutResults.some((k) => k.verdict === 'unknown');\nconst descLen = typeof job.description === 'string' ? job.description.trim().length : 0;\nconst isThin = descLen < minChars;\n\nif (isThin && !derivedQuestions.some((q) => String(q).toLowerCase().includes('description'))) {\n  derivedQuestions.push('Full job description is missing or too brief for full confidence.');\n}\n\nlet confidence;\nif (overallScore === null || isThin || knownWeightRatio < 0.6) {\n  confidence = 'low';\n} else if (knownWeightRatio < 1.0 || hasUnknownKnockout) {\n  confidence = 'medium';\n} else {\n  confidence = 'high';\n}\n\nconst factSource = (typeof job.fact_source === 'string' && job.fact_source.trim())\n  || (descLen > 0 ? 'extracted_page' : 'metadata');\n\nreturn {\n  json: {\n    job_id: row.job_id,\n    assess_request: req,\n    passthrough: row.passthrough,\n    known_weight_ratio: knownWeightRatio,\n    assessment_measurement: {\n      score: overallScore,\n      confidence,\n      method: 'llm_rubric',\n      criteria_results: criteriaResults,\n      knockout_results: knockoutResults,\n      highlights: dedupeLines(llm.highlights ?? []),\n      red_flags: dedupeLines(derivedRedFlags),\n      open_questions: dedupeLines(derivedQuestions),\n      provenance: {\n        profile_version: req.profile_version ?? null,\n        rules_version: req.rules_version ?? null,\n        model: row.llm_model ?? 'models/gemini-3-flash-preview',\n        prompt_version: 'assessor_n8n_v1',\n        fact_source: factSource,\n        assessed_at: new Date().toISOString(),\n      },\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        2480,
+        464
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "87ade3b1-0faa-4456-ba49-3f642ef0164d",
+      "name": "Assessment succeeded?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "assess-commit-ready",
+              "leftValue": "={{ $json.commit_ready === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        992,
+        816
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "e0b76c75-d91b-4b58-86df-66c27015e4b9",
+      "name": "Build assessment prompt",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst req = row.assess_request ?? {};\nconst job = req.job ?? {};\nconst rules = req.rules ?? {};\n\nconst enabledKnockouts = (Array.isArray(rules.knockout_rules) ? rules.knockout_rules : [])\n  .filter((r) => r && r.enabled !== false)\n  .map((r) => ({ id: r.id, label: r.label, guidance: r.guidance ?? '' }));\n\nconst enabledCriteria = (Array.isArray(rules.criteria) ? rules.criteria : [])\n  .filter((c) => c && c.enabled !== false)\n  .map((c) => ({ id: c.id, label: c.label, weight: c.weight, guidance: c.guidance ?? '' }));\n\nconst hasDesc = typeof job.description === 'string' && job.description.trim().length > 0;\nconst factSource = (typeof job.fact_source === 'string' && job.fact_source.trim())\n  || (hasDesc ? 'extracted_page' : 'metadata');\n\nconst systemPrompt = [\n  'You are a precise job-fit evaluator for a software engineering candidate.',\n  'Evaluate the job posting strictly against the provided candidate profile, active knockout rules, and active weighted criteria.',\n  '',\n  'Rules you MUST follow:',\n  '1. Ground every verdict and evidence string strictly in the provided job posting and candidate profile. NEVER invent unstated facts (e.g., visa sponsorship, salary, tech stack, language requirements, or remote policy).',\n  '2. Return an evaluation entry for EVERY active knockout rule id and EVERY active criterion id using the exact id string provided.',\n  '3. For knockout rules:',\n  '   - \"met\": the posting clearly satisfies the candidate\\'s constraint or poses no conflict.',\n  '   - \"unmet\": the posting explicitly violates the hard constraint.',\n  '   - \"unknown\": the posting does not contain enough information to confirm or deny the constraint.',\n  '4. For weighted criteria:',\n  '   - \"met\" (score 75-100), \"partial\" (score 40-74), \"unmet\" (score 0-39), or \"unknown\" (score MUST be null).',\n  '   - If the posting does not mention information needed to evaluate a criterion, use verdict \"unknown\" and score null.',\n  '5. Keep evidence concise (1-2 sentences or a short verbatim quote).',\n  '6. Provide concise, actionable bullets for highlights (3-5 max), red_flags, and open_questions (capturing critical unknowns missing from the posting).',\n  '7. Output ONLY valid JSON matching the requested schema.',\n].join('\\n');\n\nconst userPayload = {\n  candidate_profile: req.profile ?? {},\n  knockout_rules: enabledKnockouts,\n  weighted_criteria: enabledCriteria,\n  job_posting: {\n    job_id: job.job_id ?? String(row.job_id ?? ''),\n    title: job.title ?? null,\n    company: job.company ?? null,\n    location: job.location ?? null,\n    url: job.url ?? null,\n    source: job.source ?? null,\n    fact_source: factSource,\n    description: job.description ?? null,\n    metadata: job.metadata ?? {},\n  },\n};\n\nconst userPrompt = `Evaluate the following job posting against the candidate profile and rubric.\\n\\n${JSON.stringify(userPayload, null, 2)}`;\n\nreturn {\n  json: {\n    ...row,\n    system_prompt: systemPrompt,\n    user_prompt: userPrompt,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1456,
+        464
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "f1a6c07c-9039-4f0b-bb80-a8929f8720fa",
+      "name": "Build deterministic skip decision",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst req = row.assess_request ?? {};\nconst job = req.job ?? {};\nconst hasDesc = typeof job.description === 'string' && job.description.trim().length > 0;\nconst factSource = (typeof job.fact_source === 'string' && job.fact_source.trim())\n  || (hasDesc ? 'extracted_page' : 'metadata');\n\nreturn {\n  json: {\n    ok: true,\n    commit_ready: true,\n    job_id: row.job_id,\n    assessment: {\n      recommended_status: 'skipped',\n      score: 0,\n      confidence: 'high',\n      method: 'deterministic_gate',\n      criteria_results: [],\n      knockout_results: row.knockout_results ?? [],\n      highlights: [],\n      red_flags: row.red_flags ?? [],\n      open_questions: [],\n      provenance: {\n        profile_version: req.profile_version ?? null,\n        rules_version: req.rules_version ?? null,\n        model: null,\n        prompt_version: 'assessor_n8n_v1',\n        fact_source: factSource,\n        assessed_at: new Date().toISOString(),\n      },\n    },\n    passthrough: row.passthrough,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1456,
+        288
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "f57ff16e-392c-47fe-94b1-d32eea9ebed7",
+      "name": "Classify triage tier",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst req = row.assess_request ?? {};\nconst thresholds = req.thresholds ?? {};\nconst shortlistedMin = Number(thresholds.shortlisted_min_score ?? 75);\nconst maybeMin = Number(thresholds.maybe_min_score ?? 50);\nconst m = row.assessment_measurement;\nconst knownWeightRatio = Number(row.known_weight_ratio ?? 0);\n\nconst knockoutFailed = (m.knockout_results ?? []).some((k) => k.verdict === 'unmet');\nlet recommendedStatus;\nif (knockoutFailed) {\n  recommendedStatus = 'skipped';\n} else if (m.score === null || m.score === undefined) {\n  recommendedStatus = 'maybe';\n} else if (m.score >= shortlistedMin && knownWeightRatio >= 0.5) {\n  recommendedStatus = 'shortlisted';\n} else if (m.score >= maybeMin) {\n  recommendedStatus = 'maybe';\n} else {\n  recommendedStatus = 'skipped';\n}\n\nreturn {\n  json: {\n    ok: true,\n    commit_ready: true,\n    job_id: row.job_id,\n    assessment: {\n      recommended_status: recommendedStatus,\n      ...m,\n    },\n    passthrough: row.passthrough,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        2640,
+        464
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
       "id": "02dc204f-b485-4457-8fb9-cd5e70219758",
       "name": "Collect assess batch",
       "parameters": {
         "jsCode": "return [{ json: { stage: 'assess', processed: $input.all().length } }];"
       },
       "position": [
-        512,
-        224
+        2016,
+        816
       ],
       "type": "n8n-nodes-base.code",
       "typeVersion": 2
@@ -135,11 +469,45 @@
       "name": "DebugHelper",
       "parameters": {},
       "position": [
-        -928,
-        704
+        -896,
+        1216
       ],
       "type": "n8n-nodes-base.debugHelper",
       "typeVersion": 1
+    },
+    {
+      "id": "044c42e8-6251-4d5b-a15f-32f287474519",
+      "name": "Deterministic knockout hit?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "deterministic-hit",
+              "leftValue": "={{ $json.deterministic_hit === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        1232,
+        368
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
     },
     {
       "id": "103f122e-ff00-4fd2-8797-a9370b02ae1f",
@@ -147,23 +515,103 @@
       "parameters": {},
       "position": [
         -1120,
-        704
+        1216
       ],
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1
     },
     {
-      "id": "beb0f917-c770-4dcb-8df2-8c80ff40eaf8",
-      "name": "Finish assessment",
+      "id": "0383c869-84b3-4b4a-a782-2e7bca53796c",
+      "name": "Evaluate deterministic knockouts",
       "parameters": {
-        "jsCode": "\nconst res = $input.item.json;\nconst pipeline = res.passthrough ?? {};\nif (!res.ok) {\n  return [{ json: { ...pipeline, pipeline_stage: 'assess.job_post', ok: false, error: res.error ?? 'commit_stage_failed' } }];\n}\nreturn [{ json: { ...pipeline, pipeline_stage: 'assess.job_post', ok: true, assessment: res.data } }];\n"
+        "jsCode": "const row = $input.item.json;\nconst req = row.assess_request ?? {};\nconst job = req.job ?? {};\nconst rules = Array.isArray(req.rules?.knockout_rules) ? req.rules.knockout_rules : [];\nconst enabledRules = rules.filter((r) => r && r.enabled !== false);\n\nfunction metadataTextParts(metadata) {\n  const parts = [];\n  if (!metadata || typeof metadata !== 'object') return parts;\n  for (const val of Object.values(metadata)) {\n    if (typeof val === 'string' && val.trim()) {\n      parts.push(val.trim());\n    } else if (Array.isArray(val)) {\n      for (const item of val) {\n        if (typeof item === 'string' && item.trim()) parts.push(item.trim());\n      }\n    }\n  }\n  return parts;\n}\n\nfunction combinedText(jobCtx) {\n  const parts = [];\n  for (const field of [jobCtx.title, jobCtx.company, jobCtx.location, jobCtx.description]) {\n    if (typeof field === 'string' && field.trim()) parts.push(field.trim());\n  }\n  parts.push(...metadataTextParts(jobCtx.metadata));\n  return parts.join('\\n');\n}\n\nfunction escapeRegex(str) {\n  return str.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n}\n\nfunction termMatches(term, text) {\n  const needle = String(term ?? '').trim();\n  if (!needle || !text) return false;\n  const isWord = (ch) => /[\\p{L}\\p{N}_]/u.test(ch);\n  const left = isWord(needle[0]) ? '(?<![\\\\p{L}\\\\p{N}_])' : '(?:^|[^\\\\p{L}\\\\p{N}_])';\n  const right = isWord(needle[needle.length - 1]) ? '(?![\\\\p{L}\\\\p{N}_])' : '(?:$|[^\\\\p{L}\\\\p{N}_])';\n  return new RegExp(`${left}${escapeRegex(needle)}${right}`, 'iu').test(text);\n}\n\nif (enabledRules.length === 0) {\n  return {\n    json: {\n      ...row,\n      deterministic_hit: false,\n      matched_rule_ids: [],\n      knockout_results: [],\n      red_flags: [],\n    },\n  };\n}\n\nconst companyText = typeof job.company === 'string' ? job.company.trim() : '';\nconst fullText = combinedText(job);\nconst matchedHits = new Map();\n\nfor (const rule of enabledRules) {\n  const matchers = rule.matchers ?? {};\n  const blockedCompanies = Array.isArray(matchers.blocked_companies) ? matchers.blocked_companies : [];\n  const blockedKeywords = Array.isArray(matchers.blocked_keywords) ? matchers.blocked_keywords : [];\n\n  for (const bc of blockedCompanies) {\n    if (companyText && termMatches(bc, companyText)) {\n      matchedHits.set(rule.id, `Matched blocked company '${String(bc).trim()}'.`);\n      break;\n    }\n  }\n  if (matchedHits.has(rule.id)) continue;\n\n  for (const bk of blockedKeywords) {\n    if (termMatches(bk, fullText)) {\n      matchedHits.set(rule.id, `Matched blocked keyword '${String(bk).trim()}'.`);\n      break;\n    }\n  }\n}\n\nif (matchedHits.size === 0) {\n  return {\n    json: {\n      ...row,\n      deterministic_hit: false,\n      matched_rule_ids: [],\n      knockout_results: [],\n      red_flags: [],\n    },\n  };\n}\n\nconst knockoutResults = [];\nconst redFlags = [];\nfor (const rule of enabledRules) {\n  const reason = matchedHits.get(rule.id);\n  if (reason !== undefined) {\n    knockoutResults.push({\n      id: rule.id,\n      label: rule.label,\n      verdict: 'unmet',\n      passed: false,\n      evidence: reason,\n      matched_deterministically: true,\n    });\n    redFlags.push(`${rule.label}: ${reason}`);\n  } else {\n    knockoutResults.push({\n      id: rule.id,\n      label: rule.label,\n      verdict: 'unknown',\n      passed: null,\n      evidence: 'Skipped after deterministic knockout gate triggered.',\n      matched_deterministically: false,\n    });\n  }\n}\n\nreturn {\n  json: {\n    ...row,\n    deterministic_hit: true,\n    matched_rule_ids: [...matchedHits.keys()],\n    knockout_results: knockoutResults,\n    red_flags: redFlags,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
       },
       "position": [
-        288,
-        224
+        1040,
+        368
       ],
       "type": "n8n-nodes-base.code",
       "typeVersion": 2
+    },
+    {
+      "id": "9db476e1-0457-47f4-b288-5ca78622c42e",
+      "name": "Evaluate job with LLM",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "batching": {
+          "batchSize": 1,
+          "delayBetweenBatches": 0
+        },
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.system_prompt }}"
+            }
+          ]
+        },
+        "promptType": "define",
+        "text": "={{ $json.user_prompt }}"
+      },
+      "position": [
+        1680,
+        352
+      ],
+      "retryOnFail": false,
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9
+    },
+    {
+      "id": "beb0f917-c770-4dcb-8df2-8c80ff40eaf8",
+      "name": "Finish assessment",
+      "parameters": {
+        "jsCode": "const res = $input.item.json;\nconst pipeline = res.passthrough ?? {};\nif (!res.ok) {\n  return {\n    json: {\n      ...pipeline,\n      pipeline_stage: 'assess.job_post',\n      ok: false,\n      error: res.error ?? 'commit_stage_failed',\n    },\n  };\n}\nreturn {\n  json: {\n    ...pipeline,\n    pipeline_stage: 'assess.job_post',\n    ok: true,\n    assessment: res.data,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1728,
+        720
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "9d57a887-9b76-453b-b89a-3e2540f64244",
+      "name": "Finish assessment error",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst pipeline = row.passthrough ?? {};\nreturn {\n  json: {\n    ...pipeline,\n    pipeline_stage: 'assess.job_post',\n    ok: false,\n    retryable: row.retryable ?? true,\n    status_code: row.status_code ?? null,\n    error_type: row.error_type ?? null,\n    error: row.error ?? 'assessment_failed',\n    request_id: row.request_id ?? null,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1728,
+        912
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Md6LIXmMPIxVnz7D",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "id": "c0afa563-af8e-4f89-95b5-a1cf4e840f29",
+      "name": "Google Gemini Chat Model",
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0
+        }
+      },
+      "position": [
+        1680,
+        512
+      ],
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2
     },
     {
       "id": "d518e30f-3d31-4ad4-a46e-608e452545e8",
@@ -203,11 +651,79 @@
         }
       },
       "position": [
-        -400,
-        224
+        -464,
+        832
       ],
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2
+    },
+    {
+      "id": "778ac682-5cd1-4441-a51b-52dcfc23bdfb",
+      "name": "Has usable job text?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "has-usable-text",
+              "leftValue": "={{ $json.has_usable_text === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        448,
+        832
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "8d3affb3-80f9-4c38-bd09-6504e873220d",
+      "name": "LLM evaluation succeeded?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "llm-eval-ok",
+              "leftValue": "={{ $json.ok === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        2256,
+        464
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
     },
     {
       "id": "b9490a6e-69ee-462f-8362-484c9b10393f",
@@ -255,11 +771,145 @@
         }
       },
       "position": [
-        -848,
-        224
+        -912,
+        832
       ],
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2
+    },
+    {
+      "id": "bcbd822c-4fe3-4204-8677-3ccc269a9fe7",
+      "name": "Load assessment profile",
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "repo.postgres",
+          "cachedResultUrl": "/workflow/dbRepoPipeline001",
+          "mode": "list",
+          "value": "dbRepoPipeline001"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "operation",
+              "id": "operation",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "payload",
+              "id": "payload",
+              "required": false,
+              "type": "object"
+            }
+          ],
+          "value": {
+            "operation": "={{ $json.operation }}",
+            "payload": "={{ $json.payload }}"
+          }
+        }
+      },
+      "position": [
+        0,
+        832
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
+      "id": "1bbd9323-e69b-4012-ba32-fe2bd02563a9",
+      "name": "Loop Over Items",
+      "parameters": {
+        "options": {}
+      },
+      "position": [
+        688,
+        816
+      ],
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3
+    },
+    {
+      "id": "8a4d85c3-daff-4f60-93a0-20de8d86d939",
+      "name": "Normalize LLM output",
+      "parameters": {
+        "jsCode": "const ctx = $('Build assessment prompt').item.json;\nconst raw = $input.item.json ?? {};\n\nif (raw.error !== undefined && raw.error !== null && raw.error !== '') {\n  const errMsg = typeof raw.error === 'string'\n    ? raw.error\n    : raw.error?.message ?? JSON.stringify(raw.error);\n  return {\n    json: {\n      ok: false,\n      commit_ready: false,\n      retryable: true,\n      status_code: null,\n      error_type: 'llm_error',\n      error: errMsg,\n      request_id: null,\n      job_id: ctx.job_id,\n      passthrough: ctx.passthrough,\n    },\n  };\n}\n\nconst parsed = (raw.output && typeof raw.output === 'object' && !Array.isArray(raw.output))\n  ? raw.output\n  : raw;\n\nif (\n  !parsed ||\n  typeof parsed !== 'object' ||\n  !Array.isArray(parsed.knockout_evaluations) ||\n  !Array.isArray(parsed.criteria_evaluations)\n) {\n  return {\n    json: {\n      ok: false,\n      commit_ready: false,\n      retryable: true,\n      status_code: null,\n      error_type: 'llm_invalid_output',\n      error: 'LLM output missing expected knockout_evaluations or criteria_evaluations arrays.',\n      request_id: null,\n      job_id: ctx.job_id,\n      passthrough: ctx.passthrough,\n    },\n  };\n}\n\nreturn {\n  json: {\n    ok: true,\n    job_id: ctx.job_id,\n    assess_request: ctx.assess_request,\n    passthrough: ctx.passthrough,\n    llm_model: typeof parsed.model === 'string' && parsed.model.trim()\n      ? parsed.model.trim()\n      : 'models/gemini-3-flash-preview',\n    llm_output: {\n      knockout_evaluations: parsed.knockout_evaluations,\n      criteria_evaluations: parsed.criteria_evaluations,\n      highlights: Array.isArray(parsed.highlights) ? parsed.highlights.map(String) : [],\n      red_flags: Array.isArray(parsed.red_flags) ? parsed.red_flags.map(String) : [],\n      open_questions: Array.isArray(parsed.open_questions) ? parsed.open_questions.map(String) : [],\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        2032,
+        464
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "7c597630-7746-4f97-aedb-1137166ba0d4",
+      "name": "Prepare assessment items",
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nif (!res.ok || !res.data) {\n  throw new Error(res.error ?? 'No active assessment profile found');\n}\nconst profileRow = res.data;\nconst jobs = Array.isArray(res.passthrough) ? res.passthrough : [];\nconst out = [];\nfor (const row of jobs) {\n  const jobObj = row.job_ad ?? row.job ?? {};\n  const meta = row.source_metadata ?? row.raw_payload?.intake ?? {};\n  const jobId = row.job_id ?? row.id ?? row.job_ad_id ?? row.ingested_link_id;\n  if (!jobId) continue;\n  const title = jobObj.title ?? row.title ?? null;\n  const company = jobObj.company ?? row.company ?? null;\n  const location = jobObj.location ?? row.location ?? meta.location ?? meta.location_line ?? null;\n  const description = jobObj.description ?? row.description ?? null;\n  const url = jobObj.raw_url ?? row.raw_url ?? row.url ?? null;\n  const source = row.source ?? jobObj.source ?? null;\n  const hasDescription = Boolean(description && String(description).trim());\n  const metaParts = [];\n  if (meta && typeof meta === 'object') {\n    for (const v of Object.values(meta)) {\n      if (typeof v === 'string' && v.trim()) {\n        metaParts.push(v.trim());\n      } else if (Array.isArray(v)) {\n        for (const item of v) {\n          if (typeof item === 'string' && item.trim()) metaParts.push(item.trim());\n        }\n      }\n    }\n  }\n  const hasUsableText = [title, company, location, description, ...metaParts].some(\n    (v) => v && String(v).trim().length > 0\n  );\n  const explicitFactSource = (typeof jobObj.fact_source === 'string' && jobObj.fact_source.trim())\n    || (typeof row.fact_source === 'string' && row.fact_source.trim())\n    || '';\n  const factSource = explicitFactSource || (hasDescription ? 'extracted_page' : 'email');\n  out.push({\n    json: {\n      job_id: jobId,\n      has_usable_text: hasUsableText,\n      assess_request: {\n        job: {\n          job_id: String(jobId),\n          title,\n          company,\n          location,\n          description,\n          url,\n          source,\n          fact_source: factSource,\n          metadata: meta,\n        },\n        profile: profileRow.profile ?? {},\n        rules: profileRow.rules ?? { knockout_rules: [], criteria: [] },\n        thresholds: profileRow.thresholds ?? { shortlisted_min_score: 75, maybe_min_score: 50 },\n        profile_version: profileRow.version ?? 1,\n        rules_version: profileRow.version ?? 1,\n      },\n      passthrough: row,\n    },\n  });\n}\nreturn out;\n"
+      },
+      "position": [
+        224,
+        832
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "1e18ae68-2f77-47c8-9551-f9419460d3db",
+      "name": "Prepare commit assessment",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nconst a = row.assessment;\nreturn {\n  json: {\n    operation: 'commit_stage',\n    payload: {\n      job_id: row.job_id,\n      event: {\n        stage: 'assess',\n        event_type: 'status_change',\n        status: a.recommended_status,\n        payload: a,\n      },\n      passthrough: row.passthrough,\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1216,
+        720
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "470cb091-7a10-4d43-8233-95fae4302cb6",
+      "name": "Prepare commit incomplete",
+      "parameters": {
+        "jsCode": "const row = $input.item.json;\nreturn {\n  json: {\n    operation: 'commit_stage',\n    payload: {\n      job_id: row.job_id,\n      event: {\n        stage: 'assess',\n        event_type: 'status_change',\n        status: 'incomplete',\n        payload: {\n          recommended_status: 'incomplete',\n          score: null,\n          reason: 'no_usable_job_text',\n          open_questions: ['Job posting lacks title, company, location, and description text.'],\n        },\n      },\n      passthrough: row.passthrough,\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        944,
+        1072
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "99c51762-dc8a-409b-9d97-60a368a49a59",
+      "name": "Prepare load profile",
+      "parameters": {
+        "jsCode": "const jobs = $input.all().map((i) => i.json).filter((j) => j && j.empty !== true);\nif (jobs.length === 0) return [];\nreturn [{\n  json: {\n    operation: 'get_active_assessment_profile',\n    payload: { passthrough: jobs },\n  },\n}];\n"
+      },
+      "position": [
+        -224,
+        832
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
     },
     {
       "id": "6410b993-155c-4be9-a26e-e6998b45031f",
@@ -308,8 +958,8 @@
         }
       },
       "position": [
-        64,
-        224
+        1440,
+        720
       ],
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4
@@ -328,33 +978,19 @@
         }
       },
       "position": [
-        -1088,
-        128
+        -1136,
+        704
       ],
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2
     },
     {
-      "id": "bce1d8f1-c958-4ebe-8b8a-cf4cf087bbeb",
-      "name": "Score job",
-      "parameters": {
-        "jsCode": "\nconst row = $input.item.json;\nconst job = row.job_ad ?? row.job ?? {};\nconst meta = row.source_metadata ?? {};\nconst text = [job.title, job.company, job.location, job.description]\n  .concat(Object.values(meta))\n  .filter(Boolean)\n  .join(' ')\n  .toLowerCase();\n\nconst hardReject = /\\.net\\b|c#|csharp|ruby on rails/.test(text);\nconst stack_fit = hardReject ? 10 : /typescript|node|backend|java\\b|golang|go\\b/.test(text) ? 75 : 45;\nconst eligibility = /sponsorship|relocate|visa|eu\\b|europe|luxembourg|remote/.test(text) ? 70 : null;\nconst dims = { stack_fit, eligibility };\nconst known = Object.values(dims).filter((v) => v != null);\nconst score = known.length ? Math.round((known.reduce((a, b) => a + b, 0) / known.length) * 100) / 100 : null;\nconst details = {\n  version: 'heuristic_v1',\n  dimensions: dims,\n  provisional: true,\n  fact_source: 'email',\n  narrative: hardReject\n    ? 'Hard-reject stack signal in email metadata.'\n    : 'Provisional score from email-sourced metadata only.',\n  open_questions: row.filter?.needs_page ? ['Full job page not fetched yet.'] : [],\n};\n\nconst status = score != null && score >= 70 ? 'shortlisted' : 'scored';\nreturn [\n  {\n    json: {\n      operation: 'commit_stage',\n      payload: {\n        job_id: row.job_id ?? row.job_ad_id ?? row.ingested_link_id,\n        event: {\n          stage: 'assess',\n          event_type: 'status_change',\n          status,\n          payload: { score, rank: null, details },\n        },\n        passthrough: row,\n      },\n    },\n  },\n];\n",
-        "mode": "runOnceForEachItem"
-      },
-      "position": [
-        -160,
-        224
-      ],
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2
-    },
-    {
       "id": "781b7e0c-4c06-4ec8-863e-750c5d27f4e4",
       "name": "Setup notes",
       "parameters": {
-        "content": "## assess.job_post (Queue Worker)\n\nIndependent scheduled worker (`extract_status = extracted AND assess_status IS NULL`).\n- Loads batch via `repo.postgres` (`list_jobs_by_snapshot`, `ready_for_stage: 'assess'`)\n- Scores job and appends `assess` event via `repo.postgres` `commit_stage`.",
-        "height": 200,
-        "width": 560
+        "content": "## assess.job_post (Queue Worker)\n\nIndependent scheduled worker (`extract_status = extracted AND assess_status IS NULL`).\n- Loads batch via `repo.postgres` (`list_jobs_by_snapshot`, `ready_for_stage: 'assess'`)\n- Loads active profile & rubric via `repo.postgres` (`get_active_assessment_profile`)\n- Evaluates deterministic knockout matchers (`blocked_companies`, `blocked_keywords`) before LLM calls\n- Evaluates eligible postings via `Basic LLM Chain` (`Google Gemini Chat Model` + `Structured Output Parser`) with `onError: continueRegularOutput` so unconfigured credentials or LLM errors skip Postgres writes and remain retryable\n- Aggregates weighted rubric score & confidence deterministically, then classifies triage tier (`shortlisted` | `maybe` | `skipped` | `incomplete`)\n- Commits `assess` event via `repo.postgres` `commit_stage`.",
+        "height": 260,
+        "width": 760
       },
       "position": [
         -1088,
@@ -364,14 +1000,28 @@
       "typeVersion": 1
     },
     {
+      "id": "d82388e5-3117-4148-b4bf-d90f46d29b91",
+      "name": "Structured Output Parser",
+      "parameters": {
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\n    \"knockout_evaluations\",\n    \"criteria_evaluations\",\n    \"highlights\",\n    \"red_flags\",\n    \"open_questions\"\n  ],\n  \"properties\": {\n    \"knockout_evaluations\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"additionalProperties\": false,\n        \"required\": [\n          \"id\",\n          \"verdict\",\n          \"evidence\"\n        ],\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\"\n          },\n          \"verdict\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"met\",\n              \"unmet\",\n              \"unknown\"\n            ]\n          },\n          \"evidence\": {\n            \"type\": \"string\"\n          }\n        }\n      }\n    },\n    \"criteria_evaluations\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"additionalProperties\": false,\n        \"required\": [\n          \"id\",\n          \"verdict\",\n          \"score\",\n          \"evidence\"\n        ],\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\"\n          },\n          \"verdict\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"met\",\n              \"partial\",\n              \"unmet\",\n              \"unknown\"\n            ]\n          },\n          \"score\": {\n            \"type\": [\n              \"number\",\n              \"null\"\n            ],\n            \"minimum\": 0,\n            \"maximum\": 100\n          },\n          \"evidence\": {\n            \"type\": \"string\"\n          }\n        }\n      }\n    },\n    \"highlights\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"red_flags\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"open_questions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}",
+        "schemaType": "manual"
+      },
+      "position": [
+        1824,
+        512
+      ],
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3
+    },
+    {
       "id": "e8b4a89d-3619-4663-aacc-656dd59c5f39",
       "name": "Unpack assess queue",
       "parameters": {
         "jsCode": "const item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { empty: true, stage: 'assess', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'assess',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'assess', ok: true } }];\n}\nreturn out;\n"
       },
       "position": [
-        -624,
-        224
+        -688,
+        832
       ],
       "type": "n8n-nodes-base.code",
       "typeVersion": 2
@@ -383,8 +1033,8 @@
         "inputSource": "passthrough"
       },
       "position": [
-        -416,
-        432
+        -432,
+        560
       ],
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1
@@ -394,8 +1044,8 @@
       "name": "When clicking \u2018Execute workflow\u2019",
       "parameters": {},
       "position": [
-        -1088,
-        304
+        -1136,
+        896
       ],
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1
