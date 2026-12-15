@@ -30,7 +30,10 @@ def test_services_do_not_import_tools():
 
 
 def test_domain_models_do_not_import_schemas_or_fastapi():
-    for py in (SRC_ROOT / "tools").rglob("models.py"):
+    tools_root = SRC_ROOT / "tools"
+    for py in tools_root.rglob("*.py"):
+        if py.name != "models.py" and "models" not in py.relative_to(tools_root).parts:
+            continue
         for mod in _imported_modules(py):
             assert "schemas" not in mod and not mod.startswith("fastapi"), (
                 f"{py} must not import API/DTO module {mod}"
