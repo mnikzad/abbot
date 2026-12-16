@@ -136,6 +136,17 @@
         ]
       ]
     },
+    "Finish incomplete assessment": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Collect assess batch",
+            "type": "main"
+          }
+        ]
+      ]
+    },
     "Google Gemini Chat Model": {
       "ai_languageModel": [
         [
@@ -272,7 +283,7 @@
         [
           {
             "index": 0,
-            "node": "Save assessment",
+            "node": "Save incomplete assessment",
             "type": "main"
           }
         ]
@@ -295,6 +306,17 @@
           {
             "index": 0,
             "node": "Finish assessment",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save incomplete assessment": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Finish incomplete assessment",
             "type": "main"
           }
         ]
@@ -455,7 +477,8 @@
       "id": "02dc204f-b485-4457-8fb9-cd5e70219758",
       "name": "Collect assess batch",
       "parameters": {
-        "jsCode": "return [{ json: { stage: 'assess', processed: $input.all().length } }];"
+        "jsCode": "return [{ json: { stage: 'assess', processed: $input.all().length } }];",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         2016,
@@ -566,8 +589,8 @@
       "id": "beb0f917-c770-4dcb-8df2-8c80ff40eaf8",
       "name": "Finish assessment",
       "parameters": {
-        "jsCode": "const res = $input.item.json;\nconst pipeline = res.passthrough ?? {};\nif (!res.ok) {\n  return {\n    json: {\n      ...pipeline,\n      pipeline_stage: 'assess.job_post',\n      ok: false,\n      error: res.error ?? 'commit_stage_failed',\n    },\n  };\n}\nreturn {\n  json: {\n    ...pipeline,\n    pipeline_stage: 'assess.job_post',\n    ok: true,\n    assessment: res.data,\n  },\n};\n",
-        "mode": "runOnceForEachItem"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nconst pipelines = $('Prepare commit assessment').first().json.pipelines ?? [];\nif (!ok || !Array.isArray(body?.results)) {\n  return pipelines.map((pipeline) => ({\n    json: {\n      ...pipeline,\n      pipeline_stage: 'assess.job_post',\n      ok: false,\n      error: errMsg ?? 'commit_stage_failed',\n    },\n  }));\n}\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'assess.job_post',\n    ok: true,\n    assessment: result.event,\n    assessment_snapshot: result.snapshot,\n  },\n}));\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         1728,
@@ -586,6 +609,20 @@
       "position": [
         1728,
         912
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "f50e55fd-4e7b-5cf4-9fb7-fdbe2637760e",
+      "name": "Finish incomplete assessment",
+      "parameters": {
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nconst pipelines = $('Prepare commit incomplete').first().json.pipelines ?? [];\nif (!ok || !Array.isArray(body?.results)) {\n  return pipelines.map((pipeline) => ({\n    json: {\n      ...pipeline,\n      pipeline_stage: 'assess.job_post',\n      ok: false,\n      error: errMsg ?? 'commit_stage_failed',\n    },\n  }));\n}\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'assess.job_post',\n    ok: true,\n    assessment: result.event,\n    assessment_snapshot: result.snapshot,\n  },\n}));\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        1728,
+        1072
       ],
       "type": "n8n-nodes-base.code",
       "typeVersion": 2
@@ -729,106 +766,62 @@
       "id": "b9490a6e-69ee-462f-8362-484c9b10393f",
       "name": "Load assess queue",
       "parameters": {
+        "method": "GET",
         "options": {
-          "waitForSubWorkflow": true
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
         },
-        "workflowId": {
-          "__rl": true,
-          "cachedResultName": "repo.postgres",
-          "cachedResultUrl": "/workflow/dbRepoPipeline001",
-          "mode": "list",
-          "value": "dbRepoPipeline001"
-        },
-        "workflowInputs": {
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true,
-          "mappingMode": "defineBelow",
-          "matchingColumns": [],
-          "schema": [
+        "queryParameters": {
+          "parameters": [
             {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "operation",
-              "id": "operation",
-              "required": false,
-              "type": "string"
+              "name": "ready_for_stage",
+              "value": "assess"
             },
             {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "payload",
-              "id": "payload",
-              "required": false,
-              "type": "object"
+              "name": "limit",
+              "value": "100"
             }
-          ],
-          "value": {
-            "operation": "list_jobs_by_snapshot",
-            "payload": "={{ { ready_for_stage: 'assess', limit: 100 } }}"
-          }
-        }
+          ]
+        },
+        "sendQuery": true,
+        "url": "http://store:8788/jobs"
       },
       "position": [
         -912,
         832
       ],
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2
+      "retryOnFail": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
       "id": "bcbd822c-4fe3-4204-8677-3ccc269a9fe7",
       "name": "Load assessment profile",
       "parameters": {
-        "mode": "each",
+        "method": "GET",
         "options": {
-          "waitForSubWorkflow": true
-        },
-        "workflowId": {
-          "__rl": true,
-          "cachedResultName": "repo.postgres",
-          "cachedResultUrl": "/workflow/dbRepoPipeline001",
-          "mode": "list",
-          "value": "dbRepoPipeline001"
-        },
-        "workflowInputs": {
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true,
-          "mappingMode": "defineBelow",
-          "matchingColumns": [],
-          "schema": [
-            {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "operation",
-              "id": "operation",
-              "required": false,
-              "type": "string"
-            },
-            {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "payload",
-              "id": "payload",
-              "required": false,
-              "type": "object"
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
             }
-          ],
-          "value": {
-            "operation": "={{ $json.operation }}",
-            "payload": "={{ $json.payload }}"
-          }
-        }
+          },
+          "timeout": 30000
+        },
+        "url": "http://store:8788/assessment-profiles/active"
       },
       "position": [
         0,
         832
       ],
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.4
+      "retryOnFail": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
       "id": "1bbd9323-e69b-4012-ba32-fe2bd02563a9",
@@ -861,7 +854,8 @@
       "id": "7c597630-7746-4f97-aedb-1137166ba0d4",
       "name": "Prepare assessment items",
       "parameters": {
-        "jsCode": "const res = $input.first().json;\nif (!res.ok || !res.data) {\n  throw new Error(res.error ?? 'No active assessment profile found');\n}\nconst profileRow = res.data;\nconst jobs = Array.isArray(res.passthrough) ? res.passthrough : [];\nconst out = [];\nfor (const row of jobs) {\n  const jobObj = row.job_ad ?? row.job ?? {};\n  const meta = row.source_metadata ?? row.raw_payload?.intake ?? {};\n  const jobId = row.job_id ?? row.id ?? row.job_ad_id ?? row.ingested_link_id;\n  if (!jobId) continue;\n  const title = jobObj.title ?? row.title ?? null;\n  const company = jobObj.company ?? row.company ?? null;\n  const location = jobObj.location ?? row.location ?? meta.location ?? meta.location_line ?? null;\n  const description = jobObj.description ?? row.description ?? null;\n  const url = jobObj.raw_url ?? row.raw_url ?? row.url ?? null;\n  const source = row.source ?? jobObj.source ?? null;\n  const hasDescription = Boolean(description && String(description).trim());\n  const metaParts = [];\n  if (meta && typeof meta === 'object') {\n    for (const v of Object.values(meta)) {\n      if (typeof v === 'string' && v.trim()) {\n        metaParts.push(v.trim());\n      } else if (Array.isArray(v)) {\n        for (const item of v) {\n          if (typeof item === 'string' && item.trim()) metaParts.push(item.trim());\n        }\n      }\n    }\n  }\n  const hasUsableText = [title, company, location, description, ...metaParts].some(\n    (v) => v && String(v).trim().length > 0\n  );\n  const explicitFactSource = (typeof jobObj.fact_source === 'string' && jobObj.fact_source.trim())\n    || (typeof row.fact_source === 'string' && row.fact_source.trim())\n    || '';\n  const factSource = explicitFactSource || (hasDescription ? 'extracted_page' : 'email');\n  out.push({\n    json: {\n      job_id: jobId,\n      has_usable_text: hasUsableText,\n      assess_request: {\n        job: {\n          job_id: String(jobId),\n          title,\n          company,\n          location,\n          description,\n          url,\n          source,\n          fact_source: factSource,\n          metadata: meta,\n        },\n        profile: profileRow.profile ?? {},\n        rules: profileRow.rules ?? { knockout_rules: [], criteria: [] },\n        thresholds: profileRow.thresholds ?? { shortlisted_min_score: 75, maybe_min_score: 50 },\n        profile_version: profileRow.version ?? 1,\n        rules_version: profileRow.version ?? 1,\n      },\n      passthrough: row,\n    },\n  });\n}\nreturn out;\n"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok || !body?.id) {\n  throw new Error(errMsg ?? 'No active assessment profile found');\n}\nconst profileRow = body;\nconst jobs = $('Prepare load profile').first().json.jobs ?? [];\nconst out = [];\nfor (const row of jobs) {\n  const jobObj = row.job_ad ?? row.job ?? {};\n  const meta = row.source_metadata ?? row.raw_payload?.intake ?? {};\n  const jobId = row.job_id ?? row.id ?? row.job_ad_id ?? row.ingested_link_id;\n  if (!jobId) continue;\n  const title = jobObj.title ?? row.title ?? null;\n  const company = jobObj.company ?? row.company ?? null;\n  const location = jobObj.location ?? row.location ?? meta.location ?? meta.location_line ?? null;\n  const description = jobObj.description ?? row.description ?? null;\n  const url = jobObj.raw_url ?? row.raw_url ?? row.url ?? null;\n  const source = row.source ?? jobObj.source ?? null;\n  const hasDescription = Boolean(description && String(description).trim());\n  const metaParts = [];\n  if (meta && typeof meta === 'object') {\n    for (const v of Object.values(meta)) {\n      if (typeof v === 'string' && v.trim()) {\n        metaParts.push(v.trim());\n      } else if (Array.isArray(v)) {\n        for (const item of v) {\n          if (typeof item === 'string' && item.trim()) metaParts.push(item.trim());\n        }\n      }\n    }\n  }\n  const hasUsableText = [title, company, location, description, ...metaParts].some(\n    (v) => v && String(v).trim().length > 0\n  );\n  const explicitFactSource = (typeof jobObj.fact_source === 'string' && jobObj.fact_source.trim())\n    || (typeof row.fact_source === 'string' && row.fact_source.trim())\n    || '';\n  const factSource = explicitFactSource || (hasDescription ? 'extracted_page' : 'email');\n  out.push({\n    json: {\n      job_id: jobId,\n      has_usable_text: hasUsableText,\n      assess_request: {\n        job: {\n          job_id: String(jobId),\n          title,\n          company,\n          location,\n          description,\n          url,\n          source,\n          fact_source: factSource,\n          metadata: meta,\n        },\n        profile: profileRow.profile ?? {},\n        rules: profileRow.rules ?? { knockout_rules: [], criteria: [] },\n        thresholds: profileRow.thresholds ?? { shortlisted_min_score: 75, maybe_min_score: 50 },\n        profile_version: profileRow.version ?? 1,\n        rules_version: profileRow.version ?? 1,\n      },\n      passthrough: row,\n    },\n  });\n}\nreturn out;\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         224,
@@ -874,8 +868,8 @@
       "id": "1e18ae68-2f77-47c8-9551-f9419460d3db",
       "name": "Prepare commit assessment",
       "parameters": {
-        "jsCode": "const row = $input.item.json;\nconst a = row.assessment;\nreturn {\n  json: {\n    operation: 'commit_stage',\n    payload: {\n      job_id: row.job_id,\n      event: {\n        stage: 'assess',\n        event_type: 'status_change',\n        status: a.recommended_status,\n        payload: a,\n      },\n      passthrough: row.passthrough,\n    },\n  },\n};\n",
-        "mode": "runOnceForEachItem"
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const a = row.assessment;\n  items.push({\n    job_id: row.job_id,\n    event: {\n      stage: 'assess',\n      event_type: 'status_change',\n      status: a.recommended_status,\n      payload: a,\n    },\n  });\n  pipelines.push(row.passthrough ?? {});\n}\nreturn [{ json: { items, pipelines } }];\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         1216,
@@ -888,8 +882,8 @@
       "id": "470cb091-7a10-4d43-8233-95fae4302cb6",
       "name": "Prepare commit incomplete",
       "parameters": {
-        "jsCode": "const row = $input.item.json;\nreturn {\n  json: {\n    operation: 'commit_stage',\n    payload: {\n      job_id: row.job_id,\n      event: {\n        stage: 'assess',\n        event_type: 'status_change',\n        status: 'incomplete',\n        payload: {\n          recommended_status: 'incomplete',\n          score: null,\n          reason: 'no_usable_job_text',\n          open_questions: ['Job posting lacks title, company, location, and description text.'],\n        },\n      },\n      passthrough: row.passthrough,\n    },\n  },\n};\n",
-        "mode": "runOnceForEachItem"
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  items.push({\n    job_id: row.job_id,\n    event: {\n      stage: 'assess',\n      event_type: 'status_change',\n      status: 'incomplete',\n      payload: {\n        recommended_status: 'incomplete',\n        score: null,\n        reason: 'no_usable_job_text',\n        open_questions: ['Job posting lacks title, company, location, and description text.'],\n      },\n    },\n  });\n  pipelines.push(row.passthrough ?? {});\n}\nreturn [{ json: { items, pipelines } }];\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         944,
@@ -902,7 +896,8 @@
       "id": "99c51762-dc8a-409b-9d97-60a368a49a59",
       "name": "Prepare load profile",
       "parameters": {
-        "jsCode": "const jobs = $input.all().map((i) => i.json).filter((j) => j && j.empty !== true);\nif (jobs.length === 0) return [];\nreturn [{\n  json: {\n    operation: 'get_active_assessment_profile',\n    payload: { passthrough: jobs },\n  },\n}];\n"
+        "jsCode": "const jobs = $input.all().map((i) => i.json).filter((j) => j && j.empty !== true);\nif (jobs.length === 0) return [];\nreturn [{ json: { jobs } }];\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         -224,
@@ -915,54 +910,55 @@
       "id": "6410b993-155c-4be9-a26e-e6998b45031f",
       "name": "Save assessment",
       "parameters": {
-        "mode": "each",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "method": "POST",
         "options": {
-          "waitForSubWorkflow": true
-        },
-        "workflowId": {
-          "__rl": true,
-          "cachedResultName": "repo.postgres",
-          "cachedResultUrl": "/workflow/dbRepoPipeline001",
-          "mode": "list",
-          "value": "dbRepoPipeline001"
-        },
-        "workflowInputs": {
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true,
-          "mappingMode": "defineBelow",
-          "matchingColumns": [],
-          "schema": [
-            {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "operation",
-              "id": "operation",
-              "required": false,
-              "type": "string"
-            },
-            {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "payload",
-              "id": "payload",
-              "required": false,
-              "type": "object"
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
             }
-          ],
-          "value": {
-            "operation": "={{ $json.operation }}",
-            "payload": "={{ $json.payload }}"
-          }
-        }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "http://store:8788/jobs/commit-stage/batch"
       },
       "position": [
         1440,
         720
       ],
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.4
+      "retryOnFail": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "2feaa2c7-db11-5e7c-93a1-ca56d09e653a",
+      "name": "Save incomplete assessment",
+      "parameters": {
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "http://store:8788/jobs/commit-stage/batch"
+      },
+      "position": [
+        1440,
+        1072
+      ],
+      "retryOnFail": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
       "id": "afefc50a-e4c9-4500-a47b-fd1cc632ea62",
@@ -988,7 +984,7 @@
       "id": "781b7e0c-4c06-4ec8-863e-750c5d27f4e4",
       "name": "Setup notes",
       "parameters": {
-        "content": "## assess.job_post (Queue Worker)\n\nIndependent scheduled worker (`extract_status = extracted AND assess_status IS NULL`).\n- Loads batch via `repo.postgres` (`list_jobs_by_snapshot`, `ready_for_stage: 'assess'`)\n- Loads active profile & rubric via `repo.postgres` (`get_active_assessment_profile`)\n- Evaluates deterministic knockout matchers (`blocked_companies`, `blocked_keywords`) before LLM calls\n- Evaluates eligible postings via `Basic LLM Chain` (`Google Gemini Chat Model` + `Structured Output Parser`) with `onError: continueRegularOutput` so unconfigured credentials or LLM errors skip Postgres writes and remain retryable\n- Aggregates weighted rubric score & confidence deterministically, then classifies triage tier (`shortlisted` | `maybe` | `skipped` | `incomplete`)\n- Commits `assess` event via `repo.postgres` `commit_stage`.",
+        "content": "## assess.job_post (Queue Worker)\n\nIndependent scheduled worker (`extract_status = extracted AND assess_status IS NULL`).\n- Loads batch via `store` (`GET /jobs?ready_for_stage=assess`)\n- Loads active profile & rubric via `store` (`GET /assessment-profiles/active`)\n- Evaluates deterministic knockout matchers (`blocked_companies`, `blocked_keywords`) before LLM calls\n- Evaluates eligible postings via `Basic LLM Chain` (`Google Gemini Chat Model` + `Structured Output Parser`) with `onError: continueRegularOutput` so unconfigured credentials or LLM errors skip Postgres writes and remain retryable\n- Aggregates weighted rubric score & confidence deterministically, then classifies triage tier (`shortlisted` | `maybe` | `skipped` | `incomplete`)\n- Commits `assess` events atomically via `store` (`POST /jobs/commit-stage/batch`).",
         "height": 260,
         "width": 760
       },
@@ -1017,7 +1013,8 @@
       "id": "e8b4a89d-3619-4663-aacc-656dd59c5f39",
       "name": "Unpack assess queue",
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst body = item.data ?? item;\nif (item.ok === false || body?.ok === false) {\n  return [{ json: { empty: true, stage: 'assess', ok: false, error: body?.error ?? item.error ?? 'list_failed' } }];\n}\nconst rows = Array.isArray(body.data) ? body.data : body.data ? [body.data] : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'assess',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'assess', ok: true } }];\n}\nreturn out;\n"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok) {\n  return [{ json: { empty: true, stage: 'assess', ok: false, error: errMsg } }];\n}\nconst rows = Array.isArray(body.items) ? body.items : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'assess',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'assess', ok: true } }];\n}\nreturn out;\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
         -688,

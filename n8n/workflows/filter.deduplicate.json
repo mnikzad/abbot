@@ -44,8 +44,8 @@
       "id": "3d304e3a-3f40-401e-a16b-59ce7919afbb",
       "name": "Attach dedupe metadata",
       "parameters": {
-        "jsCode": "\nconst res = $input.item.json;\nconst pipeline = $('Load job').item.json.pipeline ?? {};\nif (!res.ok) {\n  return [{ json: { ...pipeline, pipeline_stage: 'filter.deduplicate', ok: false, error: res.error ?? 'get_job_failed' } }];\n}\nconst job = res.data;\nconst canonical = String(job.raw_payload?.url ?? job.raw_url ?? pipeline.raw_url ?? '');\nconst dedupe = { canonical_url: canonical, duplicate: false, reason: 'primary_record' };\nreturn [{ json: { ...pipeline, job, job_ad: job, dedupe, pipeline_stage: 'filter.deduplicate', ok: true } }];\n",
-        "mode": "runOnceForAllItems"
+        "jsCode": "const raw = $input.item.json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nconst pipeline = $('Load job').item.json.pipeline ?? {};\nif (!ok || !body?.id) {\n  return { json: { ...pipeline, pipeline_stage: 'filter.deduplicate', ok: false, error: errMsg ?? 'get_job_failed' } };\n}\nconst job = body;\nconst canonical = String(job.raw_payload?.url ?? job.raw_url ?? pipeline.raw_url ?? '');\nconst dedupe = { canonical_url: canonical, duplicate: false, reason: 'primary_record' };\nreturn { json: { ...pipeline, job, job_ad: job, dedupe, pipeline_stage: 'filter.deduplicate', ok: true } };\n",
+        "mode": "runOnceForEachItem"
       },
       "position": [
         272,
@@ -58,60 +58,31 @@
       "id": "c07d9957-88ee-4f92-8606-cf169113ebe3",
       "name": "Get job",
       "parameters": {
-        "mode": "each",
+        "method": "GET",
         "options": {
-          "waitForSubWorkflow": true
-        },
-        "workflowId": {
-          "__rl": true,
-          "cachedResultName": "repo.postgres",
-          "cachedResultUrl": "/workflow/dbRepoPipeline001",
-          "mode": "list",
-          "value": "dbRepoPipeline001"
-        },
-        "workflowInputs": {
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true,
-          "mappingMode": "defineBelow",
-          "matchingColumns": [],
-          "schema": [
-            {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "operation",
-              "id": "operation",
-              "required": false,
-              "type": "string"
-            },
-            {
-              "canBeUsedToMatch": true,
-              "defaultMatch": false,
-              "display": true,
-              "displayName": "payload",
-              "id": "payload",
-              "required": false,
-              "type": "object"
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
             }
-          ],
-          "value": {
-            "operation": "={{ $json.operation }}",
-            "payload": "={{ $json.payload }}"
-          }
-        }
+          },
+          "timeout": 30000
+        },
+        "url": "={{ 'http://store:8788/jobs/' + $json.job_id }}"
       },
       "position": [
         48,
         240
       ],
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.4
+      "retryOnFail": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
       "id": "1e9d8d9b-dad0-46a0-b925-7246fffecbf4",
       "name": "Load job",
       "parameters": {
-        "jsCode": "\nconst row = $input.item.json;\nconst jobId = row.job_id ?? row.job_ad_id ?? row.ingested_link_id;\nreturn [{ json: { operation: 'get_job', payload: { id: jobId }, pipeline: row } }];\n",
+        "jsCode": "const row = $input.item.json;\nconst jobId = row.job_id ?? row.job_ad_id ?? row.ingested_link_id;\nreturn { json: { job_id: jobId, pipeline: row } };\n",
         "mode": "runOnceForEachItem"
       },
       "position": [
