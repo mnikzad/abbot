@@ -27,17 +27,10 @@ removed from the live schema and are not recreated on a fresh install.
 
 Apply via `./db/migrate.sh` (or `docker exec` + `psql` on `abbot-postgres-1`).
 
-## n8n
+## Application Repository (`store/`) & n8n
 
-- **`repo.postgres`** — event-model operations (`ingest_job_link`, `insert_job_event`, `list_jobs_by_snapshot`, …)
-- **Projection** — the n8n workflow uses PostgreSQL SQL to project the latest `(created_at, id)` event per stage into `job_current_state`.
-- **`intake.links`** — calls public repo op `list_jobs_by_snapshot` only
-- **Write ops** — n8n `repo.postgres`: INSERT `job_events` then project `job_current_state` (two PG nodes; no database projection functions or triggers)
-- **Scheduled snapshot repair** — `repo.postgres` finds stale snapshots and routes them through the same update block used by normal writes.
-
-The event insert and snapshot projection are separate database operations. If the
-second operation fails, the event remains durable and the repair schedule restores
-the read model. Do not treat workflow checkpoints as a replacement for this business
-event history.
+- **`store/` (`abbot-store-1`)** — standalone FastAPI repository service (`http://store:8788` in Compose; [ADR-0004](../adr/0004-store-repository-service.md)) owning atomic single-transaction writes (`jobs` upsert/patch + `job_events` insert + `job_current_state` projection), batch commits (`POST /jobs/commit-stage/batch`), snapshot queries (`GET /jobs`), single-job reads (`GET /jobs/{id}`), and active profile reads (`GET /assessment-profiles/active`).
+- n8n workflows (`intake.gmail_alerts`, `intake.links`, `filter.job_post`, `filter.deduplicate`, `extract.job_post`, `assess.job_post`, `extract.form`, `apply.job_post`) call `store` over HTTP rather than querying Postgres directly, eliminating split-write drift and the legacy `repo.postgres` workflow.
+- Do not treat workflow checkpoints as a replacement for this business event history.
 
 For the current workflow definition, use the running n8n instance as described in [the n8n workflow rules](../../.agents/n8n-workflows.md).
