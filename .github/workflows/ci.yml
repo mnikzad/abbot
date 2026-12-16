@@ -24,6 +24,24 @@ jobs:
       - name: Run pytest
         run: uv run pytest
 
+  store:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: store
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Python dependencies
+        run: uv sync --extra dev --frozen
+      - name: Lint with Ruff
+        run: uv run ruff check src tests
+      - name: Run pytest
+        run: uv run pytest
+
   shellcheck:
     runs-on: ubuntu-latest
     steps:
