@@ -30,4 +30,4 @@ For `toolkit/` Python services, see [toolkit/CODING_STANDARDS.md](toolkit/CODING
 
 ### Scratch files
 
-Put one-off scripts, workflow exports, and debug captures in `.scratch/`; prune stale exports after merging.
+Put one-off scripts, workflow exports, and debug captures in `.scratch/`, and prune finished artifacts with `./scripts/prune-scratch.sh`.

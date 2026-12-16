@@ -217,7 +217,7 @@
       "id": "9cc367a0-fe9f-44af-bb7a-29978fcd9a8f",
       "name": "Setup notes",
       "parameters": {
-        "content": "## apply.job_post (Per-Job HITL Workflow)\n\nHuman-in-the-loop application workflow decoupled from `filter`, `extract`, and `assess`:\n- Triggered manually (pulls next 1 job with `assess_status = fit AND apply_status IS NULL`) or via `When Executed by Another Workflow` for a specific job.\n- Runs `extract.form` \u2192 form fill \u2192 `wait for approval` \u2192 browser prefill \u2192 `wait for submit` \u2192 `record`.",
+        "content": "## apply.job_post (Per-Job HITL Workflow)\n\nHuman-in-the-loop application workflow decoupled from `filter`, `extract`, and `assess`:\n- Triggered manually (pulls next 1 job with `assess_status = shortlisted AND apply_status IS NULL`) or via `When Executed by Another Workflow` for a specific job.\n- Runs `extract.form` \u2192 form fill \u2192 `wait for approval` \u2192 browser prefill \u2192 `wait for submit` \u2192 `record`.",
         "height": 220,
         "width": 640
       },

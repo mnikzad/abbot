@@ -18,7 +18,10 @@ _BLOCKED_RESOURCE_TYPES = frozenset({"image", "media", "font"})
 
 def is_playwright_installed() -> bool:
     """Return True if the playwright Python package is importable."""
-    return importlib.util.find_spec("playwright.async_api") is not None
+    try:
+        return importlib.util.find_spec("playwright.async_api") is not None
+    except (ModuleNotFoundError, ValueError):
+        return False
 
 
 async def _abort_heavy_assets(route: Any) -> None:
