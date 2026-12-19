@@ -256,8 +256,7 @@
       "id": "77d267f9-117f-4b29-b67b-57b7bf226b70",
       "name": "Collect extract batch",
       "parameters": {
-        "jsCode": "return [{ json: { stage: 'extract', processed: $input.all().length } }];",
-        "mode": "runOnceForAllItems"
+        "jsCode": "return [{ json: { stage: 'extract', processed: $input.all().length } }];"
       },
       "position": [
         2240,
@@ -394,8 +393,7 @@
       "id": "618874ad-bb85-477f-990c-2ddc2a5890e9",
       "name": "Finish job extract",
       "parameters": {
-        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok || !Array.isArray(body?.results)) throw new Error(errMsg ?? 'Could not save extraction result');\nconst pipelines = $('Prepare commit extract').first().json.pipelines ?? [];\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'extract.job_post',\n    ok: true,\n    extract_event: result.event,\n    extract_snapshot: result.snapshot,\n  },\n}));\n",
-        "mode": "runOnceForAllItems"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok || !Array.isArray(body?.results)) throw new Error(errMsg ?? 'Could not save extraction result');\nconst pipelines = $('Prepare commit extract').first().json.pipelines ?? [];\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'extract.job_post',\n    ok: true,\n    extract_event: result.event,\n    extract_snapshot: result.snapshot,\n  },\n}));\n"
       },
       "position": [
         2016,
@@ -408,8 +406,7 @@
       "id": "extract-finish-failure",
       "name": "Finish job extract non-extracted",
       "parameters": {
-        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok || !Array.isArray(body?.results)) throw new Error(errMsg ?? 'Could not save non-extracted result');\nconst pipelines = $('Prepare commit extract failure').first().json.pipelines ?? [];\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'extract.job_post',\n    ok: false,\n    extract_event: result.event,\n    extract_snapshot: result.snapshot,\n  },\n}));\n",
-        "mode": "runOnceForAllItems"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok || !Array.isArray(body?.results)) throw new Error(errMsg ?? 'Could not save non-extracted result');\nconst pipelines = $('Prepare commit extract failure').first().json.pipelines ?? [];\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'extract.job_post',\n    ok: false,\n    extract_event: result.event,\n    extract_snapshot: result.snapshot,\n  },\n}));\n"
       },
       "position": [
         2016,
@@ -466,7 +463,6 @@
       "id": "d188a91f-3565-4209-99e0-cd97288a5d95",
       "name": "Load extract queue",
       "parameters": {
-        "method": "GET",
         "options": {
           "response": {
             "response": {
@@ -503,7 +499,6 @@
       "id": "extract-get-job",
       "name": "Load saved job",
       "parameters": {
-        "method": "GET",
         "options": {
           "response": {
             "response": {
@@ -554,8 +549,7 @@
       "id": "8e767deb-d61b-45a0-a7df-23a23af00761",
       "name": "Prepare commit extract",
       "parameters": {
-        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const data = row.extraction?.job;\n  if (!data || typeof data !== 'object' || Array.isArray(data)) {\n    throw new Error(`Extractor returned no job data for ${row.job?.id ?? row.job_id ?? 'unknown'}`);\n  }\n  const job = {\n    ...row.job,\n    title: data.title ?? row.job?.title ?? null,\n    company: data.company ?? row.job?.company ?? null,\n    description: data.description ?? row.job?.description ?? null,\n    raw_payload: { ...(row.job?.raw_payload ?? {}), ...(data.raw_payload_patch ?? {}) },\n  };\n  items.push({\n    job_id: row.job.id,\n    job_patch: {\n      title: data.title ?? null,\n      company: data.company ?? null,\n      description: data.description ?? null,\n      raw_payload_patch: data.raw_payload_patch ?? {},\n    },\n    event: {\n      stage: 'extract',\n      event_type: 'status_change',\n      status: 'extracted',\n      payload: {},\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: job.id,\n    job_ad_id: job.id,\n    ingested_link_id: job.id,\n    job,\n    job_ad: job,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n",
-        "mode": "runOnceForAllItems"
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const data = row.extraction?.job;\n  if (!data || typeof data !== 'object' || Array.isArray(data)) {\n    throw new Error(`Extractor returned no job data for ${row.job?.id ?? row.job_id ?? 'unknown'}`);\n  }\n  const job = {\n    ...row.job,\n    title: data.title ?? row.job?.title ?? null,\n    company: data.company ?? row.job?.company ?? null,\n    description: data.description ?? row.job?.description ?? null,\n    raw_payload: { ...(row.job?.raw_payload ?? {}), ...(data.raw_payload_patch ?? {}) },\n  };\n  items.push({\n    job_id: row.job.id,\n    job_patch: {\n      title: data.title ?? null,\n      company: data.company ?? null,\n      description: data.description ?? null,\n      raw_payload_patch: data.raw_payload_patch ?? {},\n    },\n    event: {\n      stage: 'extract',\n      event_type: 'status_change',\n      status: 'extracted',\n      payload: {},\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: job.id,\n    job_ad_id: job.id,\n    ingested_link_id: job.id,\n    job,\n    job_ad: job,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n"
       },
       "position": [
         1568,
@@ -568,8 +562,7 @@
       "id": "extract-prepare-commit-failure",
       "name": "Prepare commit extract failure",
       "parameters": {
-        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const ext = row.extraction ?? {};\n  const status = ['needs_human', 'unavailable', 'failed'].includes(ext.status)\n    ? ext.status\n    : 'failed';\n  items.push({\n    job_id: row.job.id,\n    event: {\n      stage: 'extract',\n      event_type: 'status_change',\n      status,\n      payload: {\n        reason: ext.reason ?? null,\n        error: ext.error ?? null,\n        request_id: ext.request_id ?? null,\n      },\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: row.job.id,\n    job_ad_id: row.job.id,\n    ingested_link_id: row.job.id,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n",
-        "mode": "runOnceForAllItems"
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const ext = row.extraction ?? {};\n  const status = ['needs_human', 'unavailable', 'failed'].includes(ext.status)\n    ? ext.status\n    : 'failed';\n  items.push({\n    job_id: row.job.id,\n    event: {\n      stage: 'extract',\n      event_type: 'status_change',\n      status,\n      payload: {\n        reason: ext.reason ?? null,\n        error: ext.error ?? null,\n        request_id: ext.request_id ?? null,\n      },\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: row.job.id,\n    job_ad_id: row.job.id,\n    ingested_link_id: row.job.id,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n"
       },
       "position": [
         1568,
@@ -636,7 +629,7 @@
               "id": "assign-manual-limit",
               "name": "limit",
               "type": "number",
-              "value": 5
+              "value": 200
             }
           ]
         },
@@ -691,8 +684,7 @@
       "id": "35b6d863-f271-4e82-b139-fe5fe49974ba",
       "name": "Unpack extract queue",
       "parameters": {
-        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok) {\n  return [{ json: { empty: true, stage: 'extract', ok: false, error: errMsg } }];\n}\nconst rows = Array.isArray(body.items) ? body.items : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'extract',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'extract', ok: true } }];\n}\nreturn out;\n",
-        "mode": "runOnceForAllItems"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok) {\n  return [{ json: { empty: true, stage: 'extract', ok: false, error: errMsg } }];\n}\nconst rows = Array.isArray(body.items) ? body.items : Array.isArray(body) ? body : body?.id ? [body] : [];\nconst out = [];\nfor (const row of rows) {\n  if (!row?.id) continue;\n  const meta = row.raw_payload?.intake ?? row.source_metadata ?? {};\n  out.push({\n    json: {\n      pipeline_stage: 'extract',\n      job_id: row.id,\n      ingested_link_id: row.id,\n      source: row.source,\n      source_id: row.source_id,\n      raw_url: row.raw_url,\n      title: row.title,\n      company: row.company,\n      description: row.description,\n      raw_payload: row.raw_payload ?? {},\n      source_metadata: meta,\n      filter_status: row.filter_status ?? null,\n      extract_status: row.extract_status ?? null,\n      assess_status: row.assess_status ?? null,\n      apply_status: row.apply_status ?? null,\n    },\n  });\n}\nif (out.length === 0) {\n  return [{ json: { empty: true, stage: 'extract', ok: true } }];\n}\nreturn out;\n"
       },
       "position": [
         -640,

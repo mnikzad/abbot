@@ -44,6 +44,17 @@
           }
         ]
       ]
+    },
+    "Save ingested links": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Run filter.job_post",
+            "type": "main"
+          }
+        ]
+      ]
     }
   },
   "description": null,
@@ -130,6 +141,28 @@
       "typeVersion": 2
     },
     {
+      "id": "001942ec-f2d8-427e-a67a-1a0052e577a5",
+      "name": "Run filter.job_post",
+      "parameters": {
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "filter.job_post",
+          "cachedResultUrl": "/workflow/qM2l0nO3pR4sU5tW",
+          "mode": "list",
+          "value": "qM2l0nO3pR4sU5tW"
+        }
+      },
+      "position": [
+        768,
+        240
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4
+    },
+    {
       "id": "c3d4e5f6-3333-4c33-9c33-000000000006",
       "name": "Save ingested links",
       "parameters": {
@@ -154,7 +187,7 @@
       "id": "c3d4e5f6-3333-4c33-9c33-000000000004",
       "name": "Setup notes",
       "parameters": {
-        "content": "## intake.gmail.alerts\n\n**Ingest** \u2192 Gmail trigger + full body fetch.\n\n**Extract links** \u2192 LinkedIn job URLs + per-job metadata (title, company, location, salary hint when present).\n\n**Save ingested links** \u2192 `store` (`POST /jobs/commit-stage/batch`) one item per link; `source_id` = `{messageId}:{index}`; `raw_payload.intake` holds email + alert fields for pre-extract filtering.\n\nFull job-post parsing remains in `extract.*` downstream.",
+        "content": "## intake.gmail.alerts\n\n**Ingest** \u2192 Gmail trigger + full body fetch.\n\n**Extract links** \u2192 LinkedIn job URLs + per-job metadata (title, company, location, salary hint when present).\n\n**Save ingested links** \u2192 `store` (`POST /jobs/commit-stage/batch`) one item per link; `source_id` = `{messageId}:{index}`; `raw_payload.intake` holds email + alert fields for pre-extract filtering.\n\n**Run filter.job_post** \u2192 immediately kicks `filter.job_post` (`Load filter queue`) asynchronously without waiting for its hourly sweep.\n\nFull job-post parsing remains in `extract.*` downstream.",
         "height": 240,
         "width": 380
       },
