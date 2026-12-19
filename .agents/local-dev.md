@@ -4,13 +4,13 @@ Reference for running checks and inspecting the local Docker Compose stack (`doc
 
 ## Toolkit checks
 
-Enable the repo pre-commit hook once per clone:
+Enable the repo pre-push hook once per clone:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-Run checks from `toolkit/` (enforced by `.githooks/pre-commit` and `.github/workflows/ci.yml`):
+Run checks from `toolkit/` (enforced by `.githooks/pre-push` and `.github/workflows/ci.yml`):
 
 ```bash
 cd toolkit
@@ -18,12 +18,12 @@ uv run ruff check src tests scripts
 uv run pytest
 ```
 
-If `shellcheck` is installed, lint `scripts/*.sh`, `toolkit/scripts/*.sh`, `toolkit/scripts/drivers/*.sh`, and `.githooks/pre-commit`.
+If `shellcheck` is installed, lint `scripts/*.sh`, `toolkit/scripts/*.sh`, `toolkit/scripts/drivers/*.sh`, and `.githooks/pre-push`.
 To sync live n8n workflow snapshots into `n8n/workflows/`: `./scripts/export-n8n-workflows.sh` (or `--check` to verify no drift).
 
 ## Store checks
 
-Run checks from `store/` (enforced by `.githooks/pre-commit` and `.github/workflows/ci.yml`):
+Run checks from `store/` (enforced by `.githooks/pre-push` and `.github/workflows/ci.yml`):
 
 ```bash
 cd store

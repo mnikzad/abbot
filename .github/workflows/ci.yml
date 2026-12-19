@@ -47,4 +47,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Lint shell scripts
-        run: shellcheck scripts/*.sh toolkit/scripts/*.sh toolkit/scripts/drivers/*.sh .githooks/pre-commit
+        run: shellcheck scripts/*.sh toolkit/scripts/*.sh toolkit/scripts/drivers/*.sh .githooks/pre-push
