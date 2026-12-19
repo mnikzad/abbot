@@ -13,7 +13,7 @@ The core intake-to-extraction spine is operational:
 - **Extraction:** Closed-loop Playwright scraping via `abbot-toolkit` (`POST /tools/scraper/scrape` with serial concurrency) orchestrated by `extract.job_post`.
 - **Persistence:** Append-only event log (`job_events`) and projected board state (`job_current_state`) over canonical `jobs` rows in Postgres ([event model](./db/event-model.md)).
 - **Assessment & Skeletons:**
-  - [`assess.job_post.json`](../n8n/workflows/assess.job_post.json) implements n8n-native multi-step assessment against versioned `assessment_profiles` (`db/migrations/005_assessment_profiles.sql`), separating evaluation scoring from triage tier classification (`shortlisted` | `maybe` | `skipped` | `incomplete`). (Pending Gemini credential linking in n8n UI and live calibration.)
+  - [`assess.job_post.json`](../n8n/workflows/assess.job_post.json) implements n8n-native multi-step assessment against versioned `assessment_profiles` ([assessment design](./assessment.md), `db/migrations/005_assessment_profiles.sql`, `db/migrations/006_unify_deterministic_rules.sql`), separating evaluation scoring from triage tier classification (`shortlisted` | `maybe` | `skipped` | `incomplete`). Both `filter.job_post` and `assess.job_post` share the same deterministic knockout matchers from `assessment_profiles`. (Pending live calibration and real candidate profile.)
   - [`apply.job_post.json`](../n8n/workflows/apply.job_post.json) defines the intended HITL prefill skeleton (`extract.form` → approval → prefill → human submit → record), reading `assess_status = shortlisted`.
 
 ---

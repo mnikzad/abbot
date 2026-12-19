@@ -29,7 +29,7 @@ Apply via `./db/migrate.sh` (or `docker exec` + `psql` on `abbot-postgres-1`).
 
 ## Application Repository (`store/`) & n8n
 
-- **`store/` (`abbot-store-1`)** — standalone FastAPI repository service (`http://store:8788` in Compose; [ADR-0004](../adr/0004-store-repository-service.md)) owning atomic single-transaction writes (`jobs` upsert/patch + `job_events` insert + `job_current_state` projection), batch commits (`POST /jobs/commit-stage/batch`), snapshot queries (`GET /jobs`), single-job reads (`GET /jobs/{id}`), and active profile reads (`GET /assessment-profiles/active`).
+- **`store/` (`abbot-store-1`)** — standalone FastAPI repository service (`http://store:8788` in Compose; [ADR-0004](../adr/0004-store-repository-service.md), [ADR-0005](../adr/0005-domain-command-store-api.md)) owning atomic single-transaction writes behind typed domain-command endpoints (`intake`, `filter`, `extraction`, `assessment`, `application-draft`, each with single and `/batch` variants), snapshot queries (`GET /jobs`), single-job reads (`GET /jobs/{id}`), event reads (`GET /jobs/{id}/events?stage=...`), and active profile reads (`GET /assessment-profiles/active`).
 - n8n workflows (`intake.gmail_alerts`, `intake.links`, `filter.job_post`, `filter.deduplicate`, `extract.job_post`, `assess.job_post`, `extract.form`, `apply.job_post`) call `store` over HTTP rather than querying Postgres directly, eliminating split-write drift and the legacy `repo.postgres` workflow.
 - Do not treat workflow checkpoints as a replacement for this business event history.
 
