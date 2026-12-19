@@ -282,7 +282,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "url": "http://store:8788/jobs/commit-stage/batch"
+        "url": "http://store:8788/jobs/extraction/batch"
       },
       "position": [
         1792,
@@ -309,7 +309,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "url": "http://store:8788/jobs/commit-stage/batch"
+        "url": "http://store:8788/jobs/extraction/batch"
       },
       "position": [
         1792,
@@ -549,7 +549,7 @@
       "id": "8e767deb-d61b-45a0-a7df-23a23af00761",
       "name": "Prepare commit extract",
       "parameters": {
-        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const data = row.extraction?.job;\n  if (!data || typeof data !== 'object' || Array.isArray(data)) {\n    throw new Error(`Extractor returned no job data for ${row.job?.id ?? row.job_id ?? 'unknown'}`);\n  }\n  const job = {\n    ...row.job,\n    title: data.title ?? row.job?.title ?? null,\n    company: data.company ?? row.job?.company ?? null,\n    description: data.description ?? row.job?.description ?? null,\n    raw_payload: { ...(row.job?.raw_payload ?? {}), ...(data.raw_payload_patch ?? {}) },\n  };\n  items.push({\n    job_id: row.job.id,\n    job_patch: {\n      title: data.title ?? null,\n      company: data.company ?? null,\n      description: data.description ?? null,\n      raw_payload_patch: data.raw_payload_patch ?? {},\n    },\n    event: {\n      stage: 'extract',\n      event_type: 'status_change',\n      status: 'extracted',\n      payload: {},\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: job.id,\n    job_ad_id: job.id,\n    ingested_link_id: job.id,\n    job,\n    job_ad: job,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n"
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const data = row.extraction?.job;\n  if (!data || typeof data !== 'object' || Array.isArray(data)) {\n    throw new Error(`Extractor returned no job data for ${row.job?.id ?? row.job_id ?? 'unknown'}`);\n  }\n  const job = {\n    ...row.job,\n    title: data.title ?? row.job?.title ?? null,\n    company: data.company ?? row.job?.company ?? null,\n    description: data.description ?? row.job?.description ?? null,\n    raw_payload: { ...(row.job?.raw_payload ?? {}), ...(data.raw_payload_patch ?? {}) },\n  };\n  items.push({\n    job_id: row.job.id,\n    outcome: 'extracted',\n    title: data.title ?? null,\n    company: data.company ?? null,\n    description: data.description ?? null,\n    raw_payload_patch: data.raw_payload_patch ?? {},\n  });\n  pipelines.push({\n    ...row,\n    job_id: job.id,\n    job_ad_id: job.id,\n    ingested_link_id: job.id,\n    job,\n    job_ad: job,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n"
       },
       "position": [
         1568,
@@ -562,7 +562,7 @@
       "id": "extract-prepare-commit-failure",
       "name": "Prepare commit extract failure",
       "parameters": {
-        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const ext = row.extraction ?? {};\n  const status = ['needs_human', 'unavailable', 'failed'].includes(ext.status)\n    ? ext.status\n    : 'failed';\n  items.push({\n    job_id: row.job.id,\n    event: {\n      stage: 'extract',\n      event_type: 'status_change',\n      status,\n      payload: {\n        reason: ext.reason ?? null,\n        error: ext.error ?? null,\n        request_id: ext.request_id ?? null,\n      },\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: row.job.id,\n    job_ad_id: row.job.id,\n    ingested_link_id: row.job.id,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n"
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst items = [];\nconst pipelines = [];\nfor (const row of rows) {\n  const ext = row.extraction ?? {};\n  const outcome = ['needs_human', 'unavailable', 'failed'].includes(ext.status)\n    ? ext.status\n    : 'failed';\n  items.push({\n    job_id: row.job.id,\n    outcome,\n    reason: ext.reason ?? null,\n    error: ext.error ?? null,\n    request_id: ext.request_id ?? null,\n  });\n  pipelines.push({\n    ...row,\n    job_id: row.job.id,\n    job_ad_id: row.job.id,\n    ingested_link_id: row.job.id,\n  });\n}\nreturn [{ json: { items, pipelines } }];\n"
       },
       "position": [
         1568,
@@ -629,7 +629,7 @@
               "id": "assign-manual-limit",
               "name": "limit",
               "type": "number",
-              "value": 200
+              "value": 50
             }
           ]
         },
@@ -669,7 +669,7 @@
       "id": "a5bf4378-31d9-43dd-ad36-1005f18e561a",
       "name": "Setup notes",
       "parameters": {
-        "content": "## extract.job_post (Queue Worker)\n\nIndependent scheduled worker (`filter_status = passed AND extract_status IS NULL`).\n- Loads batch via `store` (`GET /jobs?ready_for_stage=extract`)\n- Hydrates each job via `store` (`GET /jobs/{id}`)\n- Calls toolkit scraper service (`http://toolkit:8787/tools/scraper/scrape`)\n- Commits `extracted` (with job patch) or `needs_human` / `unavailable` / `failed` events atomically via `POST /jobs/commit-stage/batch`.",
+        "content": "## extract.job_post (Queue Worker)\n\nIndependent scheduled worker (`filter_status = passed AND extract_status IS NULL`).\n- Loads batch via `store` (`GET /jobs?ready_for_stage=extract`)\n- Hydrates each job via `store` (`GET /jobs/{id}`)\n- Calls toolkit scraper service (`http://toolkit:8787/tools/scraper/scrape`)\n- Commits `extracted` (with job patch) or `needs_human` / `unavailable` / `failed` events atomically via `POST /jobs/extraction/batch`.",
         "height": 200,
         "width": 560
       },

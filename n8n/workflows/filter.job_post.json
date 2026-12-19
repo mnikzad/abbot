@@ -39,6 +39,17 @@
         [
           {
             "index": 0,
+            "node": "Prepare load profile",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load assessment profile": {
+      "main": [
+        [
+          {
+            "index": 0,
             "node": "Evaluate & dedupe",
             "type": "main"
           }
@@ -51,6 +62,17 @@
           {
             "index": 0,
             "node": "Unpack filter queue",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare load profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load assessment profile",
             "type": "main"
           }
         ]
@@ -113,7 +135,7 @@
         "jsCode": "return [{ json: { stage: 'filter', processed: $input.all().length } }];"
       },
       "position": [
-        512,
+        960,
         224
       ],
       "type": "n8n-nodes-base.code",
@@ -136,10 +158,10 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "url": "http://store:8788/jobs/commit-stage/batch"
+        "url": "http://store:8788/jobs/filter/batch"
       },
       "position": [
-        64,
+        512,
         224
       ],
       "retryOnFail": false,
@@ -150,10 +172,11 @@
       "id": "731a2972-25d2-48c6-80fc-703493a4207d",
       "name": "Evaluate & dedupe",
       "parameters": {
-        "jsCode": "const HARD_REJECT = [/\\bc\\s*#/i, /\\.net\\b/i, /\\bcsharp\\b/i];\nconst NON_LATIN = /[^\\u0000-\\u024F\\s\u00b7|.,'\u2019()\\-]/;\n\nfunction evaluate(row) {\n  const meta = row.source_metadata ?? row.raw_payload?.intake ?? {};\n  const title = meta.title ?? row.title ?? '';\n  const company = meta.company ?? row.company ?? '';\n  const hay = [title, company, meta.location, meta.location_line, row.raw_url]\n    .filter(Boolean)\n    .join(' ');\n  for (const re of HARD_REJECT) {\n    if (re.test(hay)) return { pass: false, reason: 'hard_reject_stack', needs_page: false };\n  }\n  if (title && NON_LATIN.test(title)) {\n    return { pass: false, reason: 'non_latin_title', needs_page: false };\n  }\n  const needs_page = !title || !company;\n  return { pass: true, reason: needs_page ? 'needs_page' : 'email_snippet_ok', needs_page };\n}\n\nfunction checkDedupe(row, seenUrls) {\n  const canonical = String(row.raw_payload?.url ?? row.raw_url ?? '').trim();\n  if (canonical && seenUrls.has(canonical)) {\n    return { canonical_url: canonical, duplicate: true, reason: 'duplicate_in_batch' };\n  }\n  if (canonical) seenUrls.add(canonical);\n  return { canonical_url: canonical, duplicate: false, reason: 'primary_record' };\n}\n\nconst seenUrls = new Set();\nconst items = [];\nconst pipelines = [];\nfor (const item of $input.all()) {\n  const row = item.json;\n  if (row.empty) continue;\n  const jobId = row.job_id ?? row.ingested_link_id ?? row.id;\n  if (!jobId) continue;\n\n  const filter = evaluate(row);\n  const dedupe = filter.pass ? checkDedupe(row, seenUrls) : { canonical_url: String(row.raw_url ?? ''), duplicate: false, reason: 'skipped_rejected' };\n  const status = !filter.pass ? 'rejected' : dedupe.duplicate ? 'duplicate' : 'passed';\n\n  items.push({\n    job_id: jobId,\n    event: {\n      stage: 'filter',\n      event_type: 'status_change',\n      status,\n      payload: { filter, dedupe },\n    },\n  });\n  pipelines.push({\n    ...row,\n    job_id: jobId,\n    ingested_link_id: jobId,\n    filter,\n    dedupe,\n    filter_status: status,\n  });\n}\nif (items.length === 0) return [];\nreturn [{ json: { items, pipelines } }];\n"
+        "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nif (!ok || !body?.id) {\n  throw new Error(errMsg ?? 'No active assessment profile found');\n}\n\nconst profileRow = body;\nconst rules = Array.isArray(profileRow.rules?.knockout_rules) ? profileRow.rules.knockout_rules : [];\nconst enabledRules = rules.filter((r) => r && r.enabled !== false);\nconst profileVersion = profileRow.version ?? null;\nconst jobs = $('Prepare load profile').first().json.jobs ?? [];\n\nfunction metadataTextParts(metadata) {\n  const parts = [];\n  if (!metadata || typeof metadata !== 'object') return parts;\n  for (const val of Object.values(metadata)) {\n    if (typeof val === 'string' && val.trim()) {\n      parts.push(val.trim());\n    } else if (Array.isArray(val)) {\n      for (const item of val) {\n        if (typeof item === 'string' && item.trim()) parts.push(item.trim());\n      }\n    }\n  }\n  return parts;\n}\n\nfunction combinedText(jobCtx) {\n  const parts = [];\n  for (const field of [jobCtx.title, jobCtx.company, jobCtx.location, jobCtx.description, jobCtx.url]) {\n    if (typeof field === 'string' && field.trim()) parts.push(field.trim());\n  }\n  parts.push(...metadataTextParts(jobCtx.metadata));\n  return parts.join('\\n');\n}\n\nfunction escapeRegex(str) {\n  return str.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n}\n\nfunction termMatches(term, text) {\n  const needle = String(term ?? '').trim();\n  if (!needle || !text) return false;\n  const isWord = (ch) => /[\\p{L}\\p{N}_]/u.test(ch);\n  const left = isWord(needle[0]) ? '(?<![\\\\p{L}\\\\p{N}_])' : '(?:^|[^\\\\p{L}\\\\p{N}_])';\n  const right = isWord(needle[needle.length - 1]) ? '(?![\\\\p{L}\\\\p{N}_])' : '(?:$|[^\\\\p{L}\\\\p{N}_])';\n  return new RegExp(`${left}${escapeRegex(needle)}${right}`, 'iu').test(text);\n}\n\nfunction patternMatches(pattern, text) {\n  const source = String(pattern ?? '');\n  if (!source || !text) return false;\n  return new RegExp(source, 'i').test(text);\n}\n\nfunction matchKnockoutRules(jobCtx) {\n  const titleText = typeof jobCtx.title === 'string' ? jobCtx.title.trim() : '';\n  const companyText = typeof jobCtx.company === 'string' ? jobCtx.company.trim() : '';\n  const fullText = combinedText(jobCtx);\n\n  for (const rule of enabledRules) {\n    const matchers = rule.matchers ?? {};\n    const blockedCompanies = Array.isArray(matchers.blocked_companies) ? matchers.blocked_companies : [];\n    const blockedTitlePatterns = Array.isArray(matchers.blocked_title_patterns) ? matchers.blocked_title_patterns : [];\n    const blockedKeywords = Array.isArray(matchers.blocked_keywords) ? matchers.blocked_keywords : [];\n    const blockedPatterns = Array.isArray(matchers.blocked_patterns) ? matchers.blocked_patterns : [];\n\n    for (const bc of blockedCompanies) {\n      if (companyText && termMatches(bc, companyText)) {\n        return { rule_id: rule.id, label: rule.label, evidence: `Matched blocked company '${String(bc).trim()}'.` };\n      }\n    }\n    for (const tp of blockedTitlePatterns) {\n      if (titleText && patternMatches(tp, titleText)) {\n        return { rule_id: rule.id, label: rule.label, evidence: `Matched blocked title pattern '${String(tp)}'.` };\n      }\n    }\n    for (const bk of blockedKeywords) {\n      if (termMatches(bk, fullText)) {\n        return { rule_id: rule.id, label: rule.label, evidence: `Matched blocked keyword '${String(bk).trim()}'.` };\n      }\n    }\n    for (const bp of blockedPatterns) {\n      if (patternMatches(bp, fullText)) {\n        return { rule_id: rule.id, label: rule.label, evidence: `Matched blocked pattern '${String(bp)}'.` };\n      }\n    }\n  }\n  return null;\n}\n\nfunction evaluate(row) {\n  const meta = row.source_metadata ?? row.raw_payload?.intake ?? {};\n  const title = meta.title ?? row.title ?? '';\n  const company = meta.company ?? row.company ?? '';\n  const location = meta.location ?? meta.location_line ?? row.location ?? '';\n  const url = row.raw_payload?.url ?? row.raw_url ?? '';\n  const hit = matchKnockoutRules({\n    title,\n    company,\n    location,\n    description: row.description ?? '',\n    url,\n    metadata: meta,\n  });\n  if (hit) {\n    return {\n      pass: false,\n      reason: hit.rule_id,\n      needs_page: false,\n      rule_label: hit.label,\n      evidence: hit.evidence,\n      profile_version: profileVersion,\n    };\n  }\n  const needs_page = !title || !company;\n  return {\n    pass: true,\n    reason: needs_page ? 'needs_page' : 'email_snippet_ok',\n    needs_page,\n    profile_version: profileVersion,\n  };\n}\n\nfunction checkDedupe(row, seenUrls) {\n  const canonical = String(row.raw_payload?.url ?? row.raw_url ?? '').trim();\n  if (canonical && seenUrls.has(canonical)) {\n    return { canonical_url: canonical, duplicate: true, reason: 'duplicate_in_batch' };\n  }\n  if (canonical) seenUrls.add(canonical);\n  return { canonical_url: canonical, duplicate: false, reason: 'primary_record' };\n}\n\nconst seenUrls = new Set();\nconst items = [];\nconst pipelines = [];\nfor (const row of jobs) {\n  if (!row || row.empty) continue;\n  const jobId = row.job_id ?? row.ingested_link_id ?? row.id;\n  if (!jobId) continue;\n\n  const filter = evaluate(row);\n  const dedupe = filter.pass\n    ? checkDedupe(row, seenUrls)\n    : { canonical_url: String(row.raw_url ?? ''), duplicate: false, reason: 'skipped_rejected' };\n  const status = !filter.pass ? 'rejected' : dedupe.duplicate ? 'duplicate' : 'passed';\n\n  items.push({\n    job_id: jobId,\n    passed: filter.pass,\n    duplicate: dedupe.duplicate,\n    canonical_url: dedupe.canonical_url || null,\n    dedupe_reason: dedupe.reason || null,\n    reason: filter.reason,\n    needs_page: filter.needs_page,\n    rule_label: filter.rule_label ?? null,\n    evidence: filter.evidence ?? null,\n    profile_version: filter.profile_version ?? null,\n  });\n  pipelines.push({\n    ...row,\n    job_id: jobId,\n    ingested_link_id: jobId,\n    filter,\n    dedupe,\n    filter_status: status,\n  });\n}\nif (items.length === 0) return [];\nreturn [{ json: { items, pipelines } }];\n",
+        "mode": "runOnceForAllItems"
       },
       "position": [
-        -160,
+        288,
         224
       ],
       "type": "n8n-nodes-base.code",
@@ -166,7 +189,7 @@
         "jsCode": "const raw = $input.first().json ?? {};\nconst statusCode = raw.statusCode ?? 200;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst ok = statusCode >= 200 && statusCode < 300 && !raw.error;\nconst errMsg = typeof raw.error === 'string'\n  ? raw.error\n  : raw.error?.message ?? body?.error?.message ?? body?.detail ?? (ok ? null : 'store_request_failed');\nconst pipelines = $('Evaluate & dedupe').first().json.pipelines ?? [];\nif (!ok || !Array.isArray(body?.results)) {\n  return pipelines.map((pipeline) => ({\n    json: {\n      ...pipeline,\n      pipeline_stage: 'filter.job_post',\n      ok: false,\n      error: errMsg ?? 'commit_filter_failed',\n    },\n  }));\n}\nreturn body.results.map((result, idx) => ({\n  json: {\n    ...(pipelines[idx] ?? {}),\n    pipeline_stage: 'filter.job_post',\n    ok: true,\n    filter_event: result.event,\n    filter_snapshot: result.snapshot,\n  },\n}));\n"
       },
       "position": [
-        288,
+        736,
         224
       ],
       "type": "n8n-nodes-base.code",
@@ -217,6 +240,29 @@
       "typeVersion": 3.2
     },
     {
+      "id": "6a6a3287-1df1-4d3f-b7ca-9d84ec8c0ad2",
+      "name": "Load assessment profile",
+      "parameters": {
+        "method": "GET",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "url": "http://store:8788/assessment-profiles/active"
+      },
+      "position": [
+        64,
+        224
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
       "id": "dfc03ade-ece3-4c91-ab53-5ddbaf1ceb5c",
       "name": "Load filter queue",
       "parameters": {
@@ -253,6 +299,20 @@
       "typeVersion": 4.2
     },
     {
+      "id": "03742c76-9554-44c2-b01d-f995369edad1",
+      "name": "Prepare load profile",
+      "parameters": {
+        "jsCode": "const jobs = $input.all().map((i) => i.json).filter((j) => j && j.empty !== true);\nif (jobs.length === 0) return [];\nreturn [{ json: { jobs } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "position": [
+        -160,
+        224
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
       "id": "67a80b6b-c8f7-4e37-93b9-e23921069674",
       "name": "Schedule filter queue",
       "parameters": {
@@ -275,9 +335,9 @@
       "id": "13ab9fb0-f991-4a39-9f22-a3e5e7902fba",
       "name": "Setup notes",
       "parameters": {
-        "content": "## filter.job_post (Queue Worker)\n\nQueue worker (`filter_status = pending`), triggered hourly by schedule or immediately via sub-workflow call after intake.\n- Loads batch via `store` (`GET /jobs?ready_for_stage=filter`)\n- Hard-rejects known bad stacks/non-Latin titles (`rejected`) and checks URL dedupe (`duplicate`)\n- Commits `filter` (`passed` | `rejected` | `duplicate`) atomically via `POST /jobs/commit-stage/batch`.",
-        "height": 220,
-        "width": 560
+        "content": "## filter.job_post (Queue Worker)\n\nQueue worker (`filter_status = pending`), triggered hourly by schedule or immediately via sub-workflow call after intake.\n- Loads batch via `store` (`GET /jobs?ready_for_stage=filter`)\n- Loads active profile & deterministic knockout rules via `store` (`GET /assessment-profiles/active`)\n- Evaluates shared deterministic matchers (`blocked_companies`, `blocked_title_patterns`, `blocked_keywords`, `blocked_patterns`) and checks URL dedupe (`duplicate`)\n- Commits `filter` (`passed` | `rejected` | `duplicate`) atomically via `POST /jobs/filter/batch`.",
+        "height": 240,
+        "width": 620
       },
       "position": [
         -1088,
