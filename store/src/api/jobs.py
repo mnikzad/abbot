@@ -7,12 +7,21 @@ from fastapi import APIRouter, Depends, Query
 
 from api.deps import get_jobs_repo
 from api.schemas import (
-    BatchCommitStageRequest,
-    BatchCommitStageResponse,
-    CommitStageRequest,
-    CommitStageResponse,
+    ApplicationDraftRequest,
+    AssessmentRequest,
+    BatchApplicationDraftRequest,
+    BatchAssessmentRequest,
+    BatchExtractionRequest,
+    BatchFilterDecisionRequest,
+    BatchIntakeRequest,
+    BatchStageCommandResponse,
+    ExtractionRequest,
+    FilterDecisionRequest,
+    IntakeRequest,
+    JobEventResponse,
     JobListResponse,
     JobResponse,
+    StageCommandResponse,
 )
 from domain.models import JobQuery, Stage
 from repositories.jobs_repo import JobsRepository
@@ -56,24 +65,131 @@ async def get_job(
     return JobResponse.from_domain(record)
 
 
-@router.post("/commit-stage")
-async def commit_stage(
-    payload: CommitStageRequest,
+@router.get("/{job_id}/events")
+async def list_job_events(
+    job_id: UUID,
     repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
-) -> CommitStageResponse:
-    """Atomically commit a single job write, stage event, and snapshot update."""
-    result = await repo.commit_stage(payload.to_domain())
-    return CommitStageResponse.from_domain(result)
+    stage: Annotated[Stage | None, Query()] = None,
+) -> list[JobEventResponse]:
+    """List append-only events for a job newest-first, optionally filtered by stage."""
+    events = await repo.list_events(job_id, stage=stage)
+    return [JobEventResponse.from_domain(event) for event in events]
 
 
-@router.post("/commit-stage/batch")
-async def commit_stage_batch(
-    payload: BatchCommitStageRequest,
+@router.post("/intake")
+async def record_intake(
+    payload: IntakeRequest,
     repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
-) -> BatchCommitStageResponse:
-    """Atomically commit a batch of stage transitions in one database transaction."""
+) -> StageCommandResponse:
+    """Upsert a discovered job link and emit an idempotent pending filter event."""
+    result = await repo.record_intake(payload.to_domain())
+    return StageCommandResponse.from_domain(result)
+
+
+@router.post("/intake/batch")
+async def record_intake_batch(
+    payload: BatchIntakeRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> BatchStageCommandResponse:
+    """Atomically record a batch of discovered job links."""
     commands = [item.to_domain() for item in payload.items]
-    results = await repo.commit_stage_batch(commands)
-    return BatchCommitStageResponse(
-        results=[CommitStageResponse.from_domain(r) for r in results]
+    results = await repo.record_intake_batch(commands)
+    return BatchStageCommandResponse(
+        results=[StageCommandResponse.from_domain(r) for r in results]
     )
+
+
+@router.post("/filter/batch")
+async def record_filter_batch(
+    payload: BatchFilterDecisionRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> BatchStageCommandResponse:
+    """Atomically record a batch of filter and deduplication decisions."""
+    commands = [item.to_domain(item.job_id) for item in payload.items]
+    results = await repo.record_filter_batch(commands)
+    return BatchStageCommandResponse(
+        results=[StageCommandResponse.from_domain(r) for r in results]
+    )
+
+
+@router.post("/{job_id}/filter")
+async def record_filter(
+    job_id: UUID,
+    payload: FilterDecisionRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> StageCommandResponse:
+    """Record a filter and deduplication decision for one job."""
+    result = await repo.record_filter(payload.to_domain(job_id))
+    return StageCommandResponse.from_domain(result)
+
+
+@router.post("/extraction/batch")
+async def record_extraction_batch(
+    payload: BatchExtractionRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> BatchStageCommandResponse:
+    """Atomically record a batch of extraction outcomes."""
+    commands = [item.to_domain(item.job_id) for item in payload.items]
+    results = await repo.record_extraction_batch(commands)
+    return BatchStageCommandResponse(
+        results=[StageCommandResponse.from_domain(r) for r in results]
+    )
+
+
+@router.post("/{job_id}/extraction")
+async def record_extraction(
+    job_id: UUID,
+    payload: ExtractionRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> StageCommandResponse:
+    """Record an extraction outcome for one job."""
+    result = await repo.record_extraction(payload.to_domain(job_id))
+    return StageCommandResponse.from_domain(result)
+
+
+@router.post("/assessment/batch")
+async def record_assessment_batch(
+    payload: BatchAssessmentRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> BatchStageCommandResponse:
+    """Atomically record a batch of assessment results."""
+    commands = [item.to_domain(item.job_id) for item in payload.items]
+    results = await repo.record_assessment_batch(commands)
+    return BatchStageCommandResponse(
+        results=[StageCommandResponse.from_domain(r) for r in results]
+    )
+
+
+@router.post("/{job_id}/assessment")
+async def record_assessment(
+    job_id: UUID,
+    payload: AssessmentRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> StageCommandResponse:
+    """Record an assessment result for one job."""
+    result = await repo.record_assessment(payload.to_domain(job_id))
+    return StageCommandResponse.from_domain(result)
+
+
+@router.post("/application-draft/batch")
+async def record_application_draft_batch(
+    payload: BatchApplicationDraftRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> BatchStageCommandResponse:
+    """Atomically record a batch of draft application form prefills."""
+    commands = [item.to_domain(item.job_id) for item in payload.items]
+    results = await repo.record_application_draft_batch(commands)
+    return BatchStageCommandResponse(
+        results=[StageCommandResponse.from_domain(r) for r in results]
+    )
+
+
+@router.post("/{job_id}/application-draft")
+async def record_application_draft(
+    job_id: UUID,
+    payload: ApplicationDraftRequest,
+    repo: Annotated[JobsRepository, Depends(get_jobs_repo)],
+) -> StageCommandResponse:
+    """Record a draft application form prefill for one job."""
+    result = await repo.record_application_draft(payload.to_domain(job_id))
+    return StageCommandResponse.from_domain(result)
