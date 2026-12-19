@@ -44,6 +44,24 @@ VALUES (
           }
         },
         {
+          "id": "hard_reject_stack",
+          "label": "Excluded title stacks",
+          "guidance": "Reject postings whose title explicitly targets excluded stacks (e.g., C#, .NET).",
+          "enabled": true,
+          "matchers": {
+            "blocked_title_patterns": ["\\bc\\s*#", "\\.net\\b", "\\bcsharp\\b"]
+          }
+        },
+        {
+          "id": "non_latin_title",
+          "label": "Non-Latin characters in title",
+          "guidance": "Reject postings whose title contains characters outside the allowed Latin and punctuation set.",
+          "enabled": true,
+          "matchers": {
+            "blocked_title_patterns": ["[^\\u0000-\\u024F\\s·|.,'’()\\-\\u2013\\u2014]"]
+          }
+        },
+        {
           "id": "work_authorization",
           "label": "Work authorization & location eligibility",
           "guidance": "Fail only when the posting explicitly requires citizenship, security clearance, or local work authorization incompatible with the candidate profile, or strictly requires incompatible onsite attendance.",
