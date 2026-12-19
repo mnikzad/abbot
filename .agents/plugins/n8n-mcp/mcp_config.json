@@ -1,8 +1,11 @@
 {
   "mcpServers": {
     "n8n-mcp": {
-      "command": "python3",
-      "args": [".agents/plugins/n8n-mcp/n8n_mcp_stdio.py"]
+      "command": "bash",
+      "args": [
+        "-c",
+        "exec python3 \"$(git rev-parse --show-toplevel)/.agents/plugins/n8n-mcp/n8n_mcp_stdio.py\""
+      ]
     }
   }
 }

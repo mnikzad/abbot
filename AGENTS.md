@@ -22,11 +22,11 @@ Edit live workflows via `n8n-mcp` (`.agents/plugins/n8n-mcp/`), then snapshot to
 
 ### Local stack & checks
 
-For Compose endpoints, Postgres `jobs` DB access, and `toolkit/` lint/test commands, see [.agents/local-dev.md](.agents/local-dev.md).
+For Compose endpoints, Postgres `jobs` DB access, and `toolkit/` / `store/` lint/test commands, see [.agents/local-dev.md](.agents/local-dev.md).
 
 ### Coding standards
 
-For `toolkit/` Python services, see [toolkit/CODING_STANDARDS.md](toolkit/CODING_STANDARDS.md).
+For shared Python FastAPI service standards (`toolkit/`, `store/`), see [CODING_STANDARDS.md](CODING_STANDARDS.md). For `toolkit/`-specific rules, see [toolkit/CODING_STANDARDS.md](toolkit/CODING_STANDARDS.md).
 
 ### Scratch files
 

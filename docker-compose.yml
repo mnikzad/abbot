@@ -67,10 +67,21 @@ services:
   toolkit:
     container_name: abbot-toolkit-1
     init: true
-    build: ./toolkit
-    command: ["uvicorn", "main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8787", "--reload"]
+    image: ghcr.io/astral-sh/uv:python3.14-trixie-slim
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - |
+        command -v chromium >/dev/null || (apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*)
+        mkdir -p /profiles/default
+        exec uv run --no-dev uvicorn main:app --app-dir src --reload-dir src --host 0.0.0.0 --port 8787 --reload
     restart: unless-stopped
     environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - UV_PROJECT_ENVIRONMENT=/opt/venv
+      - UV_LINK_MODE=copy
       - TOOLKIT_HOST=0.0.0.0
       - TOOLKIT_PORT=8787
       - TOOLKIT_PROFILE_DIR=/profiles/default
@@ -79,15 +90,55 @@ services:
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
+      - ./toolkit/pyproject.toml:/app/pyproject.toml:ro
+      - ./toolkit/uv.lock:/app/uv.lock:ro
       - ./toolkit/src:/app/src
       - toolkit_profiles:/profiles
+      - toolkit_venv:/opt/venv
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8787/health || exit 1"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=2)"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      start_period: 180s
+
+  store:
+    container_name: abbot-store-1
+    init: true
+    image: ghcr.io/astral-sh/uv:python3.14-trixie-slim
+    working_dir: /app
+    command: ["uv", "run", "--no-dev", "uvicorn", "main:app", "--app-dir", "src", "--reload-dir", "src", "--host", "0.0.0.0", "--port", "8788", "--reload"]
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    env_file:
+      .env
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - UV_PROJECT_ENVIRONMENT=/opt/venv
+      - UV_LINK_MODE=copy
+      - STORE_HOST=0.0.0.0
+      - STORE_PORT=8788
+      - STORE_PGHOST=postgres
+      - STORE_PGPORT=5432
+      - STORE_LOG_LEVEL=${STORE_LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - ./store/pyproject.toml:/app/pyproject.toml:ro
+      - ./store/uv.lock:/app/uv.lock:ro
+      - ./store/src:/app/src
+      - store_venv:/opt/venv
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8788/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 volumes:
   db_storage:
   toolkit_profiles:
+  toolkit_venv:
+  store_venv:

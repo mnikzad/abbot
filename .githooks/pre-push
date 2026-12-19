@@ -9,8 +9,14 @@ repo_root="$(git rev-parse --show-toplevel)"
   uv run pytest
 )
 
+(
+  cd "$repo_root/store"
+  uv run ruff check src tests
+  uv run pytest
+)
+
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck "$repo_root"/scripts/*.sh "$repo_root"/toolkit/scripts/*.sh "$repo_root"/toolkit/scripts/drivers/*.sh "$repo_root"/.githooks/pre-commit
+  shellcheck "$repo_root"/scripts/*.sh "$repo_root"/toolkit/scripts/*.sh "$repo_root"/toolkit/scripts/drivers/*.sh "$repo_root"/.githooks/pre-push
 fi
 
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${N8N_CONTAINER:-abbot-n8n-1}"; then
