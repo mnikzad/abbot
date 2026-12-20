@@ -23,3 +23,4 @@ When replacing the `heuristic_v1` assessment stub, we initially implemented an L
 - Assessment execution history, node inputs/outputs, model choice, and AI credential management live natively in n8n.
 - Core JS Code-node logic inside `n8n/workflows/assess.job_post.json` does not run under `toolkit`'s `pytest` suite and should be tested directly when modified.
 - Because evaluation config (`assessment_profiles`) and output events (`job_events`) remain engine-agnostic in Postgres, migrating workflow orchestration to LangGraph or Temporal later only requires re-implementing the assessment graph without changing stored data contracts.
+- For the current two-gate flow, unified deterministic matcher contract, and deferred design decisions (summary extraction split, three-layer profile model, malleability), see [docs/assessment.md](../assessment.md).

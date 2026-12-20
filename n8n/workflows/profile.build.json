@@ -1,0 +1,245 @@
+{
+  "active": false,
+  "connections": {
+    "Build profile prompt": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Draft profile with LLM",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Draft profile with LLM": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format profile draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "index": 0,
+            "node": "Draft profile with LLM",
+            "type": "ai_languageModel"
+          }
+        ]
+      ]
+    },
+    "Load current profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build profile prompt",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Resume input form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Load current profile",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "index": 0,
+            "node": "Draft profile with LLM",
+            "type": "ai_outputParser"
+          }
+        ]
+      ]
+    }
+  },
+  "description": "Read-only form workflow that drafts an assessment_profiles.profile JSON from resume text and optional preferences using Gemini.",
+  "id": "OQdV475gkMwNscQV",
+  "isArchived": false,
+  "name": "profile.build",
+  "nodes": [
+    {
+      "id": "dfa46cf0-8970-4203-8706-cce443b0c032",
+      "name": "Build profile prompt",
+      "parameters": {
+        "jsCode": "const formInput = $('Resume input form').first().json ?? {};\nconst resumeText = String(formInput.resume_text ?? formInput['Resume Text'] ?? '').trim();\nconst preferencesNotes = String(formInput.preferences_notes ?? formInput['Preferences / Constraints (optional)'] ?? '').trim();\n\nif (!resumeText) {\n  throw new Error('resume_text is required');\n}\n\nconst rawProfile = $input.item.json ?? {};\nconst statusCode = rawProfile.statusCode ?? 200;\nconst body = (rawProfile.body && typeof rawProfile.body === 'object') ? rawProfile.body : rawProfile;\nconst ok = statusCode >= 200 && statusCode < 300 && !rawProfile.error;\nconst currentProfileRow = (ok && body && body.id) ? body : null;\n\nconst systemPrompt = [\n  'You draft a structured candidate profile for an automated job-assessment rubric.',\n  'Use ONLY facts explicitly present in the provided resume_text and preferences_notes.',\n  '',\n  'Rules you MUST follow:',\n  '1. NEVER invent or guess unstated personal facts: citizenship, visa/work authorization, relocation willingness, salary expectations, or spoken languages not explicitly stated.',\n  '2. Separate evidence from preferences: put confirmed facts from the resume in profile, and list every missing preference or ambiguity in missing_fields as a concise question for the user to confirm.',\n  '3. Keep profile.summary concise (2-4 sentences) covering seniority, years of experience, core domains, and strongest focus areas.',\n  '4. For profile.core_stack, include only the main production/strong technologies (not every passing mention). Put secondary/familiar tools in profile.notes.',\n  '5. For profile.target_roles, infer 2-5 realistic target titles from the resume and notes.',\n  '6. For profile.work_authorization and profile.location_preferences, if not explicitly stated in the resume or notes, write clearly that it needs confirmation instead of guessing.',\n  '7. In suggested_rule_notes, suggest concise, optional updates to knockout_rules or weighted criteria weights/guidance (do not rewrite the entire rubric).',\n  '8. Output ONLY valid JSON matching the requested schema.',\n].join('\\n');\n\nconst userPayload = {\n  resume_text: resumeText,\n  preferences_notes: preferencesNotes || null,\n  current_profile_context: currentProfileRow ? {\n    name: currentProfileRow.name,\n    version: currentProfileRow.version,\n    existing_rules: currentProfileRow.rules ?? {},\n    existing_thresholds: currentProfileRow.thresholds ?? {},\n  } : null,\n};\n\nreturn {\n  json: {\n    current_profile_row: currentProfileRow,\n    system_prompt: systemPrompt,\n    user_prompt: 'Draft an assessment_profiles.profile JSON from the following resume and notes.\\n\\n' + JSON.stringify(userPayload, null, 2),\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        448,
+        112
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "721bb501-6809-4267-930c-87830539c9af",
+      "name": "Draft profile with LLM",
+      "parameters": {
+        "batching": {},
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.system_prompt }}"
+            }
+          ]
+        },
+        "promptType": "define",
+        "text": "={{ $json.user_prompt }}"
+      },
+      "position": [
+        672,
+        112
+      ],
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9
+    },
+    {
+      "id": "8f9b482e-d1c4-4fe3-b494-8bfa0961310c",
+      "name": "Format profile draft",
+      "parameters": {
+        "jsCode": "const ctx = $('Build profile prompt').item.json;\nconst raw = $input.item.json ?? {};\nconst parsed = (raw.output && typeof raw.output === 'object' && !Array.isArray(raw.output))\n  ? raw.output\n  : raw;\n\nif (!parsed || typeof parsed !== 'object' || !parsed.profile) {\n  throw new Error('LLM output missing expected profile object');\n}\n\nconst current = ctx.current_profile_row;\nreturn {\n  json: {\n    status: 'draft_only_not_saved',\n    based_on_profile: current ? {\n      id: current.id,\n      name: current.name,\n      version: current.version,\n    } : null,\n    draft_profile: parsed.profile,\n    missing_fields: Array.isArray(parsed.missing_fields) ? parsed.missing_fields : [],\n    suggested_rule_notes: Array.isArray(parsed.suggested_rule_notes) ? parsed.suggested_rule_notes : [],\n    preserved_rules: current?.rules ?? null,\n    preserved_thresholds: current?.thresholds ?? null,\n    generated_at: new Date().toISOString(),\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1024,
+        112
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Md6LIXmMPIxVnz7D",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "id": "81c8480b-adc2-4cad-825c-afece706e845",
+      "name": "Google Gemini Chat Model",
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0
+        }
+      },
+      "position": [
+        672,
+        336
+      ],
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "4ec8b99f-8568-4420-945f-21d28a74e22e",
+      "name": "Load current profile",
+      "parameters": {
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "url": "http://store:8788/assessment-profiles/active"
+      },
+      "position": [
+        224,
+        112
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "79a8bd24-3b2f-47bc-8609-0c46c237d336",
+      "name": "Resume input form",
+      "parameters": {
+        "formDescription": "Paste your resume/CV text and optional job-search preferences. Generates a reviewable profile draft without modifying Postgres.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Resume Text",
+              "fieldName": "resume_text",
+              "fieldType": "textarea",
+              "placeholder": "Paste plain text or Markdown resume here...",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Preferences / Constraints (optional)",
+              "fieldName": "preferences_notes",
+              "fieldType": "textarea",
+              "placeholder": "e.g. citizenship, visa sponsorship, target roles, remote/relocation, excluded stacks/industries..."
+            }
+          ]
+        },
+        "formTitle": "Build Assessment Profile Draft",
+        "options": {
+          "buttonLabel": "Draft Profile",
+          "path": "build-assessment-profile"
+        },
+        "responseMode": "lastNode"
+      },
+      "position": [
+        0,
+        112
+      ],
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "webhookId": "c7d5de03-938b-4552-82fd-88fb302015fa"
+    },
+    {
+      "id": "517f49c9-aa75-47b2-85f6-25322c0757a8",
+      "name": "Setup notes",
+      "parameters": {
+        "content": "## profile.build (Draft Generator)\n\nDrafts a structured `assessment_profiles.profile` JSON from pasted resume text and optional preferences.\n- Reads current active profile & rules via `store` (`GET /assessment-profiles/active`)\n- Uses Gemini + Structured Output Parser to extract grounded facts and flag `missing_fields`\n- **Read-only by design:** outputs `draft_only_not_saved` for human review; never overwrites Postgres automatically.",
+        "height": 220,
+        "width": 560
+      },
+      "position": [
+        288,
+        512
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "80c56d8e-e645-4773-aafc-1b3a5d616c5c",
+      "name": "Structured Output Parser",
+      "parameters": {
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\n    \"profile\",\n    \"missing_fields\",\n    \"suggested_rule_notes\"\n  ],\n  \"properties\": {\n    \"profile\": {\n      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"required\": [\n        \"summary\",\n        \"target_roles\",\n        \"core_stack\",\n        \"languages\",\n        \"location_preferences\",\n        \"work_authorization\",\n        \"notes\"\n      ],\n      \"properties\": {\n        \"summary\": {\n          \"type\": \"string\"\n        },\n        \"target_roles\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          }\n        },\n        \"core_stack\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          }\n        },\n        \"languages\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          }\n        },\n        \"location_preferences\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          }\n        },\n        \"work_authorization\": {\n          \"type\": \"string\"\n        },\n        \"notes\": {\n          \"type\": \"string\"\n        }\n      }\n    },\n    \"missing_fields\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"suggested_rule_notes\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}",
+        "schemaType": "manual"
+      },
+      "position": [
+        832,
+        336
+      ],
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3
+    }
+  ],
+  "settings": {
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

@@ -10,15 +10,22 @@ from psycopg.types.json import Jsonb
 from core.db import Database
 from core.exceptions import NotFoundError
 from domain.models import (
-    CommitStageCommand,
-    CommitStageResult,
+    ApplicationDraftCommand,
+    AssessmentCommand,
+    ExtractionCommand,
+    ExtractOutcome,
+    FilterDecisionCommand,
+    FilterStatus,
+    IntakeCommand,
     JobEventRecord,
     JobPatch,
     JobQuery,
     JobRecord,
     JobSnapshot,
     JobUpsert,
+    JobWrite,
     Stage,
+    StageCommandResult,
     StageEventInput,
 )
 
@@ -169,6 +176,19 @@ LIMIT %s
 """
 
 
+_LIST_JOB_EVENTS_SQL = """
+SELECT id, job_id, stage, event_type, status, payload, created_at
+FROM job_events
+WHERE job_id = %s
+  AND (%s::text IS NULL OR stage = %s::text)
+ORDER BY created_at DESC, id DESC
+"""
+
+_JOB_EXISTS_SQL = """
+SELECT 1 FROM jobs WHERE id = %s LIMIT 1
+"""
+
+
 def _row_to_job(row: dict[str, Any]) -> JobRecord:
     return JobRecord(
         id=row["id"],
@@ -243,30 +263,184 @@ class JobsRepository:
                 rows = await cur.fetchall()
         return [_row_to_job(row) for row in rows]
 
-    async def commit_stage(self, command: CommitStageCommand) -> CommitStageResult:
-        """Atomically persist a job write, stage event, and snapshot projection."""
-        results = await self.commit_stage_batch([command])
-        return results[0]
+    async def list_events(
+        self, job_id: UUID, stage: Stage | None = None
+    ) -> list[JobEventRecord]:
+        """List persisted events for a job newest-first, optionally filtered by stage."""
+        stage_val = stage.value if stage is not None else None
+        async with self._db.connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(_JOB_EXISTS_SQL, (job_id,))
+                if await cur.fetchone() is None:
+                    raise NotFoundError(
+                        f"Job {job_id} not found", detail={"job_id": str(job_id)}
+                    )
+                await cur.execute(_LIST_JOB_EVENTS_SQL, (job_id, stage_val, stage_val))
+                rows = await cur.fetchall()
+        return [_row_to_event(row) for row in rows]
 
-    async def commit_stage_batch(
-        self, commands: list[CommitStageCommand]
-    ) -> list[CommitStageResult]:
-        """Atomically persist a batch of stage transitions in one DB transaction."""
-        if not commands:
+    async def record_intake(self, command: IntakeCommand) -> StageCommandResult:
+        """Upsert a discovered job link and emit an idempotent pending filter event."""
+        return (await self.record_intake_batch([command]))[0]
+
+    async def record_intake_batch(
+        self, commands: list[IntakeCommand]
+    ) -> list[StageCommandResult]:
+        """Atomically record a batch of discovered job links."""
+        writes = [
+            JobWrite(
+                job_upsert=JobUpsert(
+                    source=cmd.source,
+                    source_id=cmd.source_id,
+                    raw_url=cmd.raw_url,
+                    title=cmd.title,
+                    company=cmd.company,
+                    description=None,
+                    raw_payload={"intake": cmd.metadata},
+                ),
+                event=StageEventInput(
+                    stage=Stage.FILTER,
+                    event_type="status_change",
+                    status=FilterStatus.PENDING.value,
+                    only_if_missing_stage=True,
+                    payload={"intake": cmd.metadata},
+                ),
+            )
+            for cmd in commands
+        ]
+        return await self._execute_writes(writes)
+
+    async def record_filter(self, command: FilterDecisionCommand) -> StageCommandResult:
+        """Record a filter/dedupe decision with derived canonical filter_status."""
+        return (await self.record_filter_batch([command]))[0]
+
+    async def record_filter_batch(
+        self, commands: list[FilterDecisionCommand]
+    ) -> list[StageCommandResult]:
+        """Atomically record a batch of filter/dedupe decisions."""
+        writes = [
+            JobWrite(
+                job_id=cmd.job_id,
+                event=StageEventInput(
+                    stage=Stage.FILTER,
+                    event_type="status_change",
+                    status=cmd.derived_status.value,
+                    payload=cmd.to_event_payload(),
+                ),
+            )
+            for cmd in commands
+        ]
+        return await self._execute_writes(writes)
+
+    async def record_extraction(self, command: ExtractionCommand) -> StageCommandResult:
+        """Record an extraction outcome, patching jobs only when outcome is 'extracted'."""
+        return (await self.record_extraction_batch([command]))[0]
+
+    async def record_extraction_batch(
+        self, commands: list[ExtractionCommand]
+    ) -> list[StageCommandResult]:
+        """Atomically record a batch of extraction outcomes."""
+        writes: list[JobWrite] = []
+        for cmd in commands:
+            if cmd.outcome == ExtractOutcome.EXTRACTED:
+                writes.append(
+                    JobWrite(
+                        job_id=cmd.job_id,
+                        job_patch=JobPatch(
+                            title=cmd.title,
+                            company=cmd.company,
+                            description=cmd.description,
+                            raw_payload_patch=cmd.raw_payload_patch,
+                        ),
+                        event=StageEventInput(
+                            stage=Stage.EXTRACT,
+                            event_type="status_change",
+                            status=cmd.outcome.value,
+                            payload={},
+                        ),
+                    )
+                )
+            else:
+                writes.append(
+                    JobWrite(
+                        job_id=cmd.job_id,
+                        event=StageEventInput(
+                            stage=Stage.EXTRACT,
+                            event_type="status_change",
+                            status=cmd.outcome.value,
+                            payload={
+                                "reason": cmd.reason,
+                                "error": cmd.error,
+                                "request_id": cmd.request_id,
+                            },
+                        ),
+                    )
+                )
+        return await self._execute_writes(writes)
+
+    async def record_assessment(self, command: AssessmentCommand) -> StageCommandResult:
+        """Record an assessment result or incomplete marker."""
+        return (await self.record_assessment_batch([command]))[0]
+
+    async def record_assessment_batch(
+        self, commands: list[AssessmentCommand]
+    ) -> list[StageCommandResult]:
+        """Atomically record a batch of assessments."""
+        writes = [
+            JobWrite(
+                job_id=cmd.job_id,
+                event=StageEventInput(
+                    stage=Stage.ASSESS,
+                    event_type="status_change",
+                    status=cmd.recommended_status.value,
+                    payload=cmd.to_event_payload(),
+                ),
+            )
+            for cmd in commands
+        ]
+        return await self._execute_writes(writes)
+
+    async def record_application_draft(
+        self, command: ApplicationDraftCommand
+    ) -> StageCommandResult:
+        """Record a draft application form prefill."""
+        return (await self.record_application_draft_batch([command]))[0]
+
+    async def record_application_draft_batch(
+        self, commands: list[ApplicationDraftCommand]
+    ) -> list[StageCommandResult]:
+        """Atomically record a batch of draft application form prefills."""
+        writes = [
+            JobWrite(
+                job_id=cmd.job_id,
+                event=StageEventInput(
+                    stage=Stage.APPLY,
+                    event_type="status_change",
+                    status="draft",
+                    payload={"form_prefill": cmd.form_prefill},
+                ),
+            )
+            for cmd in commands
+        ]
+        return await self._execute_writes(writes)
+
+    async def _execute_writes(self, writes: list[JobWrite]) -> list[StageCommandResult]:
+        """Atomically persist a batch of internal job writes and events in one transaction."""
+        if not writes:
             return []
 
         async with self._db.transaction() as conn:
             staged_events: list[tuple[UUID, JobEventRecord]] = []
-            for cmd in commands:
-                job_id = await self._resolve_job_id(conn, cmd)
-                event = await self._insert_event(conn, job_id, cmd.event)
+            for write in writes:
+                job_id = await self._resolve_job_id(conn, write)
+                event = await self._insert_event(conn, job_id, write.event)
                 staged_events.append((job_id, event))
 
             unique_job_ids = list(dict.fromkeys(job_id for job_id, _ in staged_events))
             snapshots = await self._project_snapshots(conn, unique_job_ids)
 
         return [
-            CommitStageResult(
+            StageCommandResult(
                 job_id=job_id,
                 event=event,
                 snapshot=snapshots[job_id],
@@ -275,14 +449,14 @@ class JobsRepository:
         ]
 
     async def _resolve_job_id(
-        self, conn: AsyncConnection[dict[str, Any]], cmd: CommitStageCommand
+        self, conn: AsyncConnection[dict[str, Any]], write: JobWrite
     ) -> UUID:
-        if cmd.job_upsert is not None:
-            return await self._upsert_job(conn, cmd.job_upsert)
-        assert cmd.job_id is not None
-        if cmd.job_patch is not None:
-            return await self._patch_job(conn, cmd.job_id, cmd.job_patch)
-        return cmd.job_id
+        if write.job_upsert is not None:
+            return await self._upsert_job(conn, write.job_upsert)
+        assert write.job_id is not None
+        if write.job_patch is not None:
+            return await self._patch_job(conn, write.job_id, write.job_patch)
+        return write.job_id
 
     async def _upsert_job(
         self, conn: AsyncConnection[dict[str, Any]], upsert: JobUpsert
