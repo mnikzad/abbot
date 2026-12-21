@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from domain.models import (
     ApplicationDraftCommand,
@@ -27,6 +27,7 @@ from domain.models import (
     KnockoutVerdict,
     Stage,
     StageCommandResult,
+    UpdateAssessmentProfileCommand,
 )
 
 
@@ -467,6 +468,47 @@ class JobListResponse(BaseModel):
 
     items: list[JobResponse]
     count: int
+
+
+class CandidateProfileSchema(BaseModel):
+    """Typed candidate profile payload matching assessment_profiles.profile."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str = Field(min_length=1)
+    target_roles: list[str]
+    core_stack: list[str]
+    languages: list[str]
+    location_preferences: list[str]
+    work_authorization: str
+    notes: str
+
+    @field_validator("summary")
+    @classmethod
+    def _strip_summary(cls, v: str) -> str:
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("summary must not be blank")
+        return stripped
+
+
+class UpdateActiveAssessmentProfileRequest(BaseModel):
+    """Update payload for the active assessment profile."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    profile: CandidateProfileSchema
+    rules: dict[str, Any] | None = None
+    thresholds: dict[str, Any] | None = None
+    expected_version: int | None = Field(default=None, ge=1)
+
+    def to_domain(self) -> UpdateAssessmentProfileCommand:
+        return UpdateAssessmentProfileCommand(
+            profile=self.profile.model_dump(),
+            rules=self.rules,
+            thresholds=self.thresholds,
+            expected_version=self.expected_version,
+        )
 
 
 class AssessmentProfileResponse(BaseModel):
