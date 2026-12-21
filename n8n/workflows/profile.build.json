@@ -1,12 +1,81 @@
 {
   "active": false,
   "connections": {
+    "Approved to save?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Prepare save payload",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Cancelled completion page",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Build approval form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Final approval form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Build clarification form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Clarification form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
     "Build profile prompt": {
       "main": [
         [
           {
             "index": 0,
             "node": "Draft profile with LLM",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Clarification form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Record clarification answers",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Continue loop?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build profile prompt",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Build approval form",
             "type": "main"
           }
         ]
@@ -23,6 +92,39 @@
         ]
       ]
     },
+    "Final approval form": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Approved to save?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Format profile draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Needs clarification?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Format save outcome": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save completion page",
+            "type": "main"
+          }
+        ]
+      ]
+    },
     "Google Gemini Chat Model": {
       "ai_languageModel": [
         [
@@ -34,12 +136,63 @@
         ]
       ]
     },
-    "Load current profile": {
+    "Init draft state": {
       "main": [
         [
           {
             "index": 0,
             "node": "Build profile prompt",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Load current profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Init draft state",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Needs clarification?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Build clarification form",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Build approval form",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare save payload": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Save active profile",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Record clarification answers": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Continue loop?",
             "type": "main"
           }
         ]
@@ -51,6 +204,17 @@
           {
             "index": 0,
             "node": "Load current profile",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save active profile": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Format save outcome",
             "type": "main"
           }
         ]
@@ -68,24 +232,157 @@
       ]
     }
   },
-  "description": "Read-only form workflow that drafts an assessment_profiles.profile JSON from resume text and optional preferences using Gemini.",
+  "description": "Interactive multi-page form workflow that drafts an assessment profile from resume text, runs a bounded clarification loop (max 3 LLM passes), waits for final human approval, and saves via PUT /assessment-profiles/active.",
   "id": "OQdV475gkMwNscQV",
   "isArchived": false,
   "name": "profile.build",
   "nodes": [
     {
-      "id": "dfa46cf0-8970-4203-8706-cce443b0c032",
-      "name": "Build profile prompt",
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111109",
+      "name": "Approved to save?",
       "parameters": {
-        "jsCode": "const formInput = $('Resume input form').first().json ?? {};\nconst resumeText = String(formInput.resume_text ?? formInput['Resume Text'] ?? '').trim();\nconst preferencesNotes = String(formInput.preferences_notes ?? formInput['Preferences / Constraints (optional)'] ?? '').trim();\n\nif (!resumeText) {\n  throw new Error('resume_text is required');\n}\n\nconst rawProfile = $input.item.json ?? {};\nconst statusCode = rawProfile.statusCode ?? 200;\nconst body = (rawProfile.body && typeof rawProfile.body === 'object') ? rawProfile.body : rawProfile;\nconst ok = statusCode >= 200 && statusCode < 300 && !rawProfile.error;\nconst currentProfileRow = (ok && body && body.id) ? body : null;\n\nconst systemPrompt = [\n  'You draft a structured candidate profile for an automated job-assessment rubric.',\n  'Use ONLY facts explicitly present in the provided resume_text and preferences_notes.',\n  '',\n  'Rules you MUST follow:',\n  '1. NEVER invent or guess unstated personal facts: citizenship, visa/work authorization, relocation willingness, salary expectations, or spoken languages not explicitly stated.',\n  '2. Separate evidence from preferences: put confirmed facts from the resume in profile, and list every missing preference or ambiguity in missing_fields as a concise question for the user to confirm.',\n  '3. Keep profile.summary concise (2-4 sentences) covering seniority, years of experience, core domains, and strongest focus areas.',\n  '4. For profile.core_stack, include only the main production/strong technologies (not every passing mention). Put secondary/familiar tools in profile.notes.',\n  '5. For profile.target_roles, infer 2-5 realistic target titles from the resume and notes.',\n  '6. For profile.work_authorization and profile.location_preferences, if not explicitly stated in the resume or notes, write clearly that it needs confirmation instead of guessing.',\n  '7. In suggested_rule_notes, suggest concise, optional updates to knockout_rules or weighted criteria weights/guidance (do not rewrite the entire rubric).',\n  '8. Output ONLY valid JSON matching the requested schema.',\n].join('\\n');\n\nconst userPayload = {\n  resume_text: resumeText,\n  preferences_notes: preferencesNotes || null,\n  current_profile_context: currentProfileRow ? {\n    name: currentProfileRow.name,\n    version: currentProfileRow.version,\n    existing_rules: currentProfileRow.rules ?? {},\n    existing_thresholds: currentProfileRow.thresholds ?? {},\n  } : null,\n};\n\nreturn {\n  json: {\n    current_profile_row: currentProfileRow,\n    system_prompt: systemPrompt,\n    user_prompt: 'Draft an assessment_profiles.profile JSON from the following resume and notes.\\n\\n' + JSON.stringify(userPayload, null, 2),\n  },\n};",
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "approved-cond",
+              "leftValue": "={{ String($json.approval_decision ?? $json['Approval decision'] ?? '').startsWith('Approve') }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        2144,
+        256
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111107",
+      "name": "Build approval form",
+      "parameters": {
+        "jsCode": "const state = $input.item.json ?? {};\nconst esc = (v) => String(v ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst p = state.draft_profile ?? {};\nconst current = state.current_profile_row ?? null;\nconst missingFields = Array.isArray(state.missing_fields) ? state.missing_fields : [];\nconst suggestedNotes = Array.isArray(state.suggested_rule_notes) ? state.suggested_rule_notes : [];\nconst currentVersion = current && Number.isInteger(current.version) ? current.version : null;\nconst versionLine = currentVersion !== null\n  ? `Saving updates active profile <strong>${esc(current.name)}</strong> from <strong>v${currentVersion}</strong> to <strong>v${currentVersion + 1}</strong>. Existing <code>rules</code> and <code>thresholds</code> are preserved unchanged.`\n  : 'Warning: no active profile row was loaded from store; saving requires an active row.';\n\nconst sections = [\n  `<div>`,\n  `<h3>Final Profile Preview</h3>`,\n  `<p>${versionLine}</p>`,\n  `<p><strong>Summary:</strong> ${esc(p.summary)}</p>`,\n  `<p><strong>Target roles:</strong> ${esc((p.target_roles ?? []).join(', '))}</p>`,\n  `<p><strong>Core stack:</strong> ${esc((p.core_stack ?? []).join(', '))}</p>`,\n  `<p><strong>Languages:</strong> ${esc((p.languages ?? []).join(', '))}</p>`,\n  `<p><strong>Location preferences:</strong> ${esc((p.location_preferences ?? []).join(', '))}</p>`,\n  `<p><strong>Work authorization:</strong> ${esc(p.work_authorization)}</p>`,\n  `<p><strong>Notes:</strong> ${esc(p.notes)}</p>`,\n];\n\nif (suggestedNotes.length > 0) {\n  sections.push(`<hr/><p><strong>Suggested rule notes</strong> (informational only \u2014 rules are NOT modified on save):</p><ul>`);\n  for (const n of suggestedNotes) {\n    sections.push(`<li>${esc(n)}</li>`);\n  }\n  sections.push(`</ul>`);\n}\n\nif (missingFields.length > 0) {\n  sections.push(`<hr/><p><strong>Remaining open questions</strong> (edit the JSON below if you want to fill them in now):</p><ul>`);\n  for (const m of missingFields) {\n    sections.push(`<li>${esc(m)}</li>`);\n  }\n  sections.push(`</ul>`);\n}\n\nsections.push(`</div>`);\n\nconst approvalFormFields = [\n  {\n    fieldType: 'html',\n    html: sections.join(''),\n  },\n  {\n    fieldLabel: 'Final profile JSON (editable before saving)',\n    fieldName: 'profile_json',\n    fieldType: 'textarea',\n    defaultValue: JSON.stringify(p, null, 2),\n    requiredField: true,\n  },\n  {\n    fieldLabel: 'Approval decision',\n    fieldName: 'approval_decision',\n    fieldType: 'radio',\n    defaultValue: 'Approve & save to active profile',\n    requiredField: true,\n    fieldOptions: {\n      values: [\n        { option: 'Approve & save to active profile' },\n        { option: 'Cancel (do not save)' },\n      ],\n    },\n  },\n];\n\nreturn {\n  json: {\n    base_version: currentVersion,\n    base_name: current?.name ?? null,\n    draft_profile: p,\n    approval_form_fields: approvalFormFields,\n  },\n};",
         "mode": "runOnceForEachItem"
       },
       "position": [
-        448,
+        1696,
+        256
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111103",
+      "name": "Build clarification form",
+      "parameters": {
+        "jsCode": "const state = $input.item.json ?? {};\nconst esc = (v) => String(v ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst p = state.draft_profile ?? {};\nconst missingFields = Array.isArray(state.missing_fields) ? state.missing_fields : [];\nconst round = Number(state.round ?? 1);\nconst maxRounds = Number(state.max_rounds ?? 3);\n\nconst previewHtml = [\n  `<div>`,\n  `<p><strong>Clarification round ${round} of ${Math.max(1, maxRounds - 1)}</strong> (you can skip to final review at any time)</p>`,\n  `<p><strong>Summary:</strong> ${esc(p.summary)}</p>`,\n  `<p><strong>Target roles:</strong> ${esc((p.target_roles ?? []).join(', '))}</p>`,\n  `<p><strong>Core stack:</strong> ${esc((p.core_stack ?? []).join(', '))}</p>`,\n  `<p><strong>Languages:</strong> ${esc((p.languages ?? []).join(', '))}</p>`,\n  `<p><strong>Location:</strong> ${esc((p.location_preferences ?? []).join(', '))}</p>`,\n  `<p><strong>Work authorization:</strong> ${esc(p.work_authorization)}</p>`,\n  `</div>`,\n].join('');\n\nconst questionMap = missingFields.map((question, idx) => ({\n  fieldName: `q_${idx}`,\n  question: String(question),\n}));\n\nconst formFields = [\n  {\n    fieldType: 'html',\n    html: previewHtml,\n  },\n  ...questionMap.map((q) => ({\n    fieldLabel: q.question,\n    fieldName: q.fieldName,\n    fieldType: 'textarea',\n    placeholder: 'Type your answer (leave blank to skip this question)...',\n    requiredField: false,\n  })),\n  {\n    fieldLabel: 'Additional notes or corrections (optional)',\n    fieldName: 'extra_notes',\n    fieldType: 'textarea',\n    placeholder: 'Any other preferences, exclusions, salary expectations, or corrections...',\n    requiredField: false,\n  },\n  {\n    fieldLabel: 'Next step',\n    fieldName: 'next_action',\n    fieldType: 'radio',\n    defaultValue: 'Refine draft with my answers',\n    requiredField: true,\n    fieldOptions: {\n      values: [\n        { option: 'Refine draft with my answers' },\n        { option: 'Skip remaining questions & review' },\n      ],\n    },\n  },\n];\n\nreturn {\n  json: {\n    ...state,\n    question_map: questionMap,\n    clarification_form_fields: formFields,\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        1696,
+        -112
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "dfa46cf0-8970-4203-8706-cce443b0c032",
+      "name": "Build profile prompt",
+      "parameters": {
+        "jsCode": "const state = $input.item.json ?? {};\nconst round = Number(state.round ?? 1);\nconst maxRounds = Number(state.max_rounds ?? 3);\nconst resumeText = String(state.resume_text ?? '').trim();\nconst preferencesNotes = String(state.preferences_notes ?? '').trim();\nconst currentProfileRow = state.current_profile_row ?? null;\nconst previousDraft = state.previous_draft_profile ?? null;\nconst qaHistory = Array.isArray(state.qa_history) ? state.qa_history : [];\n\nif (!resumeText) {\n  throw new Error('resume_text is required');\n}\n\nconst systemPrompt = [\n  'You draft and refine a structured candidate profile for an automated job-assessment rubric.',\n  'Use ONLY facts explicitly present in resume_text, preferences_notes, and qa_history (user answers).',\n  '',\n  'Rules you MUST follow:',\n  '1. NEVER invent or guess unstated personal facts: citizenship, visa/work authorization, relocation willingness, salary expectations, or spoken languages not explicitly stated.',\n  '2. Separate evidence from preferences: put confirmed facts from the resume and qa_history in profile, and list ONLY genuinely unresolved critical ambiguities in missing_fields as concise questions for the user.',\n  '3. If previous_draft_profile and qa_history are provided, preserve all already-confirmed facts, incorporate every user answer accurately, and REMOVE questions that have already been answered (even if the answer is \"flexible\", \"none\", \"open\", or \"prefer not to specify\").',\n  '4. Do NOT invent nitpicky follow-up questions once the core dimensions (location/remote, work authorization/visa, spoken languages, target roles, core stack, and any major dealbreakers) are covered. Return missing_fields: [] when the profile is sufficiently complete.',\n  '5. Keep profile.summary concise (2-4 sentences) covering seniority, years of experience, core domains, and strongest focus areas.',\n  '6. For profile.core_stack, include only the main production/strong technologies (not every passing mention). Put secondary/familiar tools and extra preferences (like salary notes if given) in profile.notes.',\n  '7. For profile.target_roles, infer 2-5 realistic target titles from the resume, notes, and user answers.',\n  '8. For profile.work_authorization and profile.location_preferences, if not yet confirmed, state clearly that it needs confirmation instead of guessing.',\n  '9. In suggested_rule_notes, suggest concise, optional updates to knockout_rules or weighted criteria weights/guidance (do not rewrite the entire rubric).',\n  '10. Output ONLY valid JSON matching the requested schema.',\n].join('\\n');\n\nconst userPayload = {\n  round,\n  max_rounds: maxRounds,\n  resume_text: resumeText,\n  preferences_notes: preferencesNotes || null,\n  previous_draft_profile: previousDraft,\n  qa_history: qaHistory,\n  current_profile_context: currentProfileRow ? {\n    name: currentProfileRow.name,\n    version: currentProfileRow.version,\n    existing_rules: currentProfileRow.rules ?? {},\n    existing_thresholds: currentProfileRow.thresholds ?? {},\n  } : null,\n};\n\nconst instruction = round === 1\n  ? 'Draft an assessment_profiles.profile JSON from the following resume and notes.'\n  : 'Refine previous_draft_profile by incorporating the user answers in qa_history. Remove answered questions from missing_fields and return missing_fields: [] if the profile is now sufficiently complete.';\n\nreturn {\n  json: {\n    round,\n    max_rounds: maxRounds,\n    resume_text: resumeText,\n    preferences_notes: preferencesNotes,\n    current_profile_row: currentProfileRow,\n    qa_history: qaHistory,\n    system_prompt: systemPrompt,\n    user_prompt: instruction + '\\n\\n' + JSON.stringify(userPayload, null, 2),\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        672,
         112
       ],
       "type": "n8n-nodes-base.code",
       "typeVersion": 2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111114",
+      "name": "Cancelled completion page",
+      "parameters": {
+        "completionMessage": "No changes were saved to Postgres. Your active assessment profile remains unchanged.",
+        "completionTitle": "Profile update cancelled",
+        "operation": "completion",
+        "options": {}
+      },
+      "position": [
+        2368,
+        384
+      ],
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "webhookId": "245a1d53-f081-46b7-bf8f-310c6562e3a6"
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111104",
+      "name": "Clarification form",
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify($json.clarification_form_fields) }}",
+        "options": {
+          "buttonLabel": "Continue",
+          "formDescription": "Answer what you can so the LLM can refine your profile draft. Leave blank or choose Skip to move straight to final approval.",
+          "formTitle": "Clarify Profile Details"
+        }
+      },
+      "position": [
+        1920,
+        -112
+      ],
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "webhookId": "5e12a7c0-d3a2-48dc-97ea-9022be69c0c8"
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111106",
+      "name": "Continue loop?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "continue-loop-cond",
+              "leftValue": "={{ $json.continue_loop === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        2368,
+        -112
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
     },
     {
       "id": "721bb501-6809-4267-930c-87830539c9af",
@@ -104,22 +401,56 @@
         "text": "={{ $json.user_prompt }}"
       },
       "position": [
-        672,
+        896,
         112
       ],
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9
     },
     {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111108",
+      "name": "Final approval form",
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify($json.approval_form_fields) }}",
+        "options": {
+          "buttonLabel": "Submit Decision",
+          "formDescription": "Review the generated profile (edit the JSON if needed) and choose whether to save it to Postgres.",
+          "formTitle": "Review & Approve Assessment Profile"
+        }
+      },
+      "position": [
+        1920,
+        256
+      ],
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "webhookId": "ff338d94-8f89-4d80-9c60-35fea2b66834"
+    },
+    {
       "id": "8f9b482e-d1c4-4fe3-b494-8bfa0961310c",
       "name": "Format profile draft",
       "parameters": {
-        "jsCode": "const ctx = $('Build profile prompt').item.json;\nconst raw = $input.item.json ?? {};\nconst parsed = (raw.output && typeof raw.output === 'object' && !Array.isArray(raw.output))\n  ? raw.output\n  : raw;\n\nif (!parsed || typeof parsed !== 'object' || !parsed.profile) {\n  throw new Error('LLM output missing expected profile object');\n}\n\nconst current = ctx.current_profile_row;\nreturn {\n  json: {\n    status: 'draft_only_not_saved',\n    based_on_profile: current ? {\n      id: current.id,\n      name: current.name,\n      version: current.version,\n    } : null,\n    draft_profile: parsed.profile,\n    missing_fields: Array.isArray(parsed.missing_fields) ? parsed.missing_fields : [],\n    suggested_rule_notes: Array.isArray(parsed.suggested_rule_notes) ? parsed.suggested_rule_notes : [],\n    preserved_rules: current?.rules ?? null,\n    preserved_thresholds: current?.thresholds ?? null,\n    generated_at: new Date().toISOString(),\n  },\n};",
+        "jsCode": "const ctx = $('Build profile prompt').last().json ?? {};\nconst raw = $input.item.json ?? {};\nconst parsed = (raw.output && typeof raw.output === 'object' && !Array.isArray(raw.output))\n  ? raw.output\n  : raw;\n\nif (!parsed || typeof parsed !== 'object' || !parsed.profile) {\n  throw new Error('LLM output missing expected profile object');\n}\n\nconst cleanList = (arr) => Array.isArray(arr)\n  ? arr.map((v) => String(v ?? '').trim()).filter((v) => v.length > 0)\n  : [];\n\nconst missingFields = cleanList(parsed.missing_fields);\nconst suggestedRuleNotes = cleanList(parsed.suggested_rule_notes);\nconst round = Number(ctx.round ?? 1);\nconst maxRounds = Number(ctx.max_rounds ?? 3);\n\nreturn {\n  json: {\n    round,\n    max_rounds: maxRounds,\n    needs_clarification: missingFields.length > 0 && round < maxRounds,\n    resume_text: ctx.resume_text ?? '',\n    preferences_notes: ctx.preferences_notes ?? '',\n    current_profile_row: ctx.current_profile_row ?? null,\n    qa_history: Array.isArray(ctx.qa_history) ? ctx.qa_history : [],\n    draft_profile: parsed.profile,\n    missing_fields: missingFields,\n    suggested_rule_notes: suggestedRuleNotes,\n    generated_at: new Date().toISOString(),\n  },\n};",
         "mode": "runOnceForEachItem"
       },
       "position": [
-        1024,
+        1248,
         112
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111112",
+      "name": "Format save outcome",
+      "parameters": {
+        "jsCode": "const res = $input.item.json ?? {};\nconst statusCode = Number(res.statusCode ?? 0);\nconst body = (res.body && typeof res.body === 'object') ? res.body : res;\nconst ok = statusCode >= 200 && statusCode < 300 && !res.error && body && body.id;\n\nif (ok) {\n  const roles = Array.isArray(body.profile?.target_roles) ? body.profile.target_roles.join(', ') : '';\n  return {\n    json: {\n      saved: true,\n      completion_title: `Profile saved (${body.name} v${body.version})`,\n      completion_message: `Active assessment profile updated to v${body.version} at ${body.updated_at}. Existing rules and thresholds were preserved. Target roles: ${roles}`,\n      saved_profile: body,\n    },\n  };\n}\n\nconst errInfo = body?.error ?? res.error ?? body;\nconst errMsg = typeof errInfo === 'string'\n  ? errInfo\n  : (errInfo?.message ?? JSON.stringify(errInfo));\nreturn {\n  json: {\n    saved: false,\n    completion_title: `Failed to save profile (HTTP ${statusCode || 'error'})`,\n    completion_message: `No changes were written to Postgres. Reason: ${errMsg}`,\n    error_detail: errInfo,\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        2816,
+        176
       ],
       "type": "n8n-nodes-base.code",
       "typeVersion": 2
@@ -141,11 +472,25 @@
         }
       },
       "position": [
-        672,
+        896,
         336
       ],
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111101",
+      "name": "Init draft state",
+      "parameters": {
+        "jsCode": "const formInput = $('Resume input form').first().json ?? {};\nconst resumeText = String(formInput.resume_text ?? formInput['Resume Text'] ?? '').trim();\nconst preferencesNotes = String(formInput.preferences_notes ?? formInput['Preferences / Constraints (optional)'] ?? '').trim();\n\nif (!resumeText) {\n  throw new Error('resume_text is required');\n}\n\nconst rawProfile = $input.item.json ?? {};\nconst statusCode = rawProfile.statusCode ?? 200;\nconst body = (rawProfile.body && typeof rawProfile.body === 'object') ? rawProfile.body : rawProfile;\nconst ok = statusCode >= 200 && statusCode < 300 && !rawProfile.error;\nconst currentProfileRow = (ok && body && body.id) ? body : null;\n\nreturn {\n  json: {\n    round: 1,\n    max_rounds: 3,\n    resume_text: resumeText,\n    preferences_notes: preferencesNotes,\n    current_profile_row: currentProfileRow,\n    previous_draft_profile: null,\n    previous_missing_fields: [],\n    qa_history: [],\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        448,
+        112
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
     },
     {
       "id": "4ec8b99f-8568-4420-945f-21d28a74e22e",
@@ -170,10 +515,72 @@
       "typeVersion": 4.2
     },
     {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111102",
+      "name": "Needs clarification?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "needs-clarification-cond",
+              "leftValue": "={{ $json.needs_clarification === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        1472,
+        112
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111110",
+      "name": "Prepare save payload",
+      "parameters": {
+        "jsCode": "const prev = $('Build approval form').last().json ?? {};\nconst submitted = $input.item.json ?? {};\nconst rawJson = String(submitted.profile_json ?? submitted['Final profile JSON (editable before saving)'] ?? '').trim();\n\nlet parsedProfile;\ntry {\n  parsedProfile = JSON.parse(rawJson);\n} catch (err) {\n  throw new Error(`Invalid JSON in Final profile JSON: ${err.message}`);\n}\n\nif (!parsedProfile || typeof parsedProfile !== 'object' || Array.isArray(parsedProfile)) {\n  throw new Error('Final profile JSON must be a JSON object');\n}\n\nconst requiredKeys = [\n  'summary',\n  'target_roles',\n  'core_stack',\n  'languages',\n  'location_preferences',\n  'work_authorization',\n  'notes',\n];\nconst profile = {};\nfor (const key of requiredKeys) {\n  if (!(key in parsedProfile)) {\n    throw new Error(`Final profile JSON missing required field: ${key}`);\n  }\n  profile[key] = parsedProfile[key];\n}\n\nconst saveBody = { profile };\nif (Number.isInteger(prev.base_version) && prev.base_version >= 1) {\n  saveBody.expected_version = prev.base_version;\n}\n\nreturn {\n  json: {\n    save_body: saveBody,\n    base_version: prev.base_version ?? null,\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        2368,
+        176
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111105",
+      "name": "Record clarification answers",
+      "parameters": {
+        "jsCode": "const prev = $('Build clarification form').last().json ?? {};\nconst submitted = $input.item.json ?? {};\nconst questionMap = Array.isArray(prev.question_map) ? prev.question_map : [];\nconst qaHistory = Array.isArray(prev.qa_history) ? [...prev.qa_history] : [];\nconst round = Number(prev.round ?? 1);\n\nlet answeredCount = 0;\nfor (const q of questionMap) {\n  const rawAnswer = submitted[q.fieldName] ?? submitted[q.question] ?? '';\n  const answer = String(rawAnswer).trim();\n  if (answer.length > 0) {\n    qaHistory.push({ round, question: q.question, answer });\n    answeredCount += 1;\n  }\n}\n\nconst extraNotes = String(\n  submitted.extra_notes ?? submitted['Additional notes or corrections (optional)'] ?? ''\n).trim();\nif (extraNotes.length > 0) {\n  qaHistory.push({ round, question: 'Additional notes or corrections', answer: extraNotes });\n  answeredCount += 1;\n}\n\nconst nextAction = String(submitted.next_action ?? submitted['Next step'] ?? 'Refine draft with my answers');\nconst skipRequested = nextAction.toLowerCase().includes('skip');\nconst continueLoop = !skipRequested && answeredCount > 0;\n\nreturn {\n  json: {\n    round: continueLoop ? round + 1 : round,\n    max_rounds: Number(prev.max_rounds ?? 3),\n    continue_loop: continueLoop,\n    resume_text: prev.resume_text ?? '',\n    preferences_notes: prev.preferences_notes ?? '',\n    current_profile_row: prev.current_profile_row ?? null,\n    previous_draft_profile: prev.draft_profile ?? null,\n    previous_missing_fields: Array.isArray(prev.missing_fields) ? prev.missing_fields : [],\n    draft_profile: prev.draft_profile ?? null,\n    missing_fields: Array.isArray(prev.missing_fields) ? prev.missing_fields : [],\n    suggested_rule_notes: Array.isArray(prev.suggested_rule_notes) ? prev.suggested_rule_notes : [],\n    qa_history: qaHistory,\n  },\n};",
+        "mode": "runOnceForEachItem"
+      },
+      "position": [
+        2144,
+        -112
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
       "id": "79a8bd24-3b2f-47bc-8609-0c46c237d336",
       "name": "Resume input form",
       "parameters": {
-        "formDescription": "Paste your resume/CV text and optional job-search preferences. Generates a reviewable profile draft without modifying Postgres.",
+        "formDescription": "Paste your resume/CV text and optional preferences. Drafts your profile, asks follow-up questions to clarify ambiguities (up to 2 rounds), then waits for your approval before saving to Postgres.",
         "formFields": {
           "values": [
             {
@@ -191,12 +598,11 @@
             }
           ]
         },
-        "formTitle": "Build Assessment Profile Draft",
+        "formTitle": "Build Assessment Profile",
         "options": {
           "buttonLabel": "Draft Profile",
           "path": "build-assessment-profile"
-        },
-        "responseMode": "lastNode"
+        }
       },
       "position": [
         0,
@@ -207,16 +613,59 @@
       "webhookId": "c7d5de03-938b-4552-82fd-88fb302015fa"
     },
     {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111111",
+      "name": "Save active profile",
+      "parameters": {
+        "jsonBody": "={{ JSON.stringify($json.save_body) }}",
+        "method": "PUT",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "http://store:8788/assessment-profiles/active"
+      },
+      "position": [
+        2592,
+        176
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "3f1d7a10-2e3b-4c5a-9b81-111111111113",
+      "name": "Save completion page",
+      "parameters": {
+        "completionMessage": "={{ $json.completion_message }}",
+        "completionTitle": "={{ $json.completion_title }}",
+        "operation": "completion",
+        "options": {}
+      },
+      "position": [
+        3040,
+        176
+      ],
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "webhookId": "08f54d3f-edb6-4755-a711-8807aab35c6a"
+    },
+    {
       "id": "517f49c9-aa75-47b2-85f6-25322c0757a8",
       "name": "Setup notes",
       "parameters": {
-        "content": "## profile.build (Draft Generator)\n\nDrafts a structured `assessment_profiles.profile` JSON from pasted resume text and optional preferences.\n- Reads current active profile & rules via `store` (`GET /assessment-profiles/active`)\n- Uses Gemini + Structured Output Parser to extract grounded facts and flag `missing_fields`\n- **Read-only by design:** outputs `draft_only_not_saved` for human review; never overwrites Postgres automatically.",
-        "height": 220,
-        "width": 560
+        "content": "## profile.build (Interactive Profile Builder)\n\nMulti-page n8n Form workflow that drafts, clarifies, reviews, and saves the active `assessment_profiles.profile`:\n- **Init:** reads current active profile via `GET http://store:8788/assessment-profiles/active`\n- **Bounded loop (max 3 LLM calls):** if `missing_fields` is non-empty, renders a dynamic Clarification Form page (`defineForm: \"json\"`) and loops back to Gemini with your answers until resolved, skipped, or round limit is hit\n- **Approval gate:** shows a preview + editable JSON of the final profile and waits for explicit Approve or Cancel\n- **Save:** calls `PUT http://store:8788/assessment-profiles/active` with `expected_version` (preserves existing `rules` & `thresholds`) and displays a completion page",
+        "height": 260,
+        "width": 620
       },
       "position": [
-        288,
-        512
+        352,
+        704
       ],
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1
@@ -229,7 +678,7 @@
         "schemaType": "manual"
       },
       "position": [
-        832,
+        1056,
         336
       ],
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",

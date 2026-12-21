@@ -20,6 +20,7 @@ from domain.models import (
     JobWrite,
     Stage,
     StageEventInput,
+    UpdateAssessmentProfileCommand,
 )
 
 
@@ -118,3 +119,20 @@ def test_assessment_command_invariants():
 def test_application_draft_command_holds_prefill():
     cmd = ApplicationDraftCommand(job_id=uuid4(), form_prefill={"version": "stub_v1"})
     assert cmd.form_prefill["version"] == "stub_v1"
+
+
+def test_update_assessment_profile_command_invariants():
+    with pytest.raises(ValueError, match="summary"):
+        UpdateAssessmentProfileCommand(profile={"summary": "  "})
+    with pytest.raises(ValueError, match="expected_version"):
+        UpdateAssessmentProfileCommand(
+            profile={"summary": "Backend engineer"},
+            expected_version=0,
+        )
+    cmd = UpdateAssessmentProfileCommand(
+        profile={"summary": "Backend engineer"},
+        expected_version=2,
+    )
+    assert cmd.rules is None
+    assert cmd.thresholds is None
+    assert cmd.expected_version == 2

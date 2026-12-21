@@ -25,6 +25,12 @@ class NotFoundError(StoreError):
     status_code = 404
 
 
+class ConflictError(StoreError):
+    """Raised when a write conflicts with current persisted state."""
+
+    status_code = 409
+
+
 class ValidationInputError(StoreError):
     """Raised when request input fails domain validation."""
 

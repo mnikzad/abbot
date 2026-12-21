@@ -426,3 +426,20 @@ class AssessmentProfileRecord:
     thresholds: dict[str, Any]
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateAssessmentProfileCommand:
+    """Command to update the active candidate assessment profile."""
+
+    profile: dict[str, Any]
+    rules: dict[str, Any] | None = None
+    thresholds: dict[str, Any] | None = None
+    expected_version: int | None = None
+
+    def __post_init__(self) -> None:
+        summary = self.profile.get("summary")
+        if not isinstance(summary, str) or not summary.strip():
+            raise ValueError("profile.summary must be a non-empty string")
+        if self.expected_version is not None and self.expected_version < 1:
+            raise ValueError("expected_version must be >= 1")
